@@ -1,5 +1,6 @@
 # --- Python ---
 __pycache__/
+**/__pycache__/
 *.py[cod]
 .venv/
 venv/
@@ -11,8 +12,13 @@ env/
 .coverage
 htmlcov/
 
+# --- Node / React ---
+Frontend/node_modules/
+Frontend/dist/
+Frontend/build/
+
 # --- Secrets / local config ---
-.env
+**/.env
 .env.local
 
 # --- Data dumps (the recipe CSV and USDA payloads are far too big for git) ---
