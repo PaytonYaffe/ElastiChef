@@ -1,0 +1,30 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+
+# --- Tests ---
+.pytest_cache/
+.coverage
+htmlcov/
+
+# --- Secrets / local config ---
+.env
+.env.local
+
+# --- Data dumps (the recipe CSV and USDA payloads are far too big for git) ---
+data/
+*.csv
+
+# --- Model weights, if anyone points the HuggingFace cache at the repo ---
+models/
+.cache/
+
+# --- Editors / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

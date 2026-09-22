@@ -1,0 +1,14 @@
+# --- Embeddings ---
+# Pulls in torch, which is a ~200MB+ download on its own. The first install is
+# slow; the first *run* is also slow, because it downloads the model weights.
+sentence-transformers==3.0.1
+
+# --- Config ---
+python-dotenv==1.0.1
+
+# --- Dev ---
+pytest==8.3.3
+
+# `BaseEmbedder` states its contract in prose, so shape is checked here.
+# Run: mypy app
+mypy==1.11.2
