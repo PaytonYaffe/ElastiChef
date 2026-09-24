@@ -1,6 +1,14 @@
+"""ElastiChef backend: Flask app factory.
+
+The RAG package (`app.rag`) sits alongside this and deliberately imports no
+web framework, so it can be exercised by tests and CLI ingestion without an
+app context. Nothing here needs to register it.
+"""
+
 from flask import Flask
 from config import Config
 from app.extensions import db, migrate, cors
+
 
 def create_app():
     app = Flask(__name__)
@@ -11,5 +19,8 @@ def create_app():
     cors.init_app(app, origins=["http://localhost:5173"])
 
     from app.models import user, recipe  # noqa: F401 -- registers models with SQLAlchemy metadata
+
+    from app.routes.llm import bp as llm_bp
+    app.register_blueprint(llm_bp)
 
     return app

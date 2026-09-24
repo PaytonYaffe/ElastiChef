@@ -1,18 +1,36 @@
-# Python / Flask
-Backend/venv/
-Backend/__pycache__/
-Backend/**/__pycache__/
-*.pyc
+# --- Python ---
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
 
-# Environment variables
-**/.env
+# --- Tests ---
+.pytest_cache/
+.coverage
+htmlcov/
 
-# Node / React
+# --- Node / React ---
 Frontend/node_modules/
 Frontend/dist/
 Frontend/build/
 
-# Editor / OS
+# --- Secrets / local config ---
+**/.env
+.env.local
+
+# --- Data dumps (the recipe CSV and USDA payloads are far too big for git) ---
+data/
+*.csv
+
+# --- Model weights, if anyone points the HuggingFace cache at the repo ---
+models/
+.cache/
+
+# --- Editors / OS ---
 .vscode/
+.idea/
 .DS_Store
 Thumbs.db
