@@ -1,0 +1,1 @@
+#list, detail, create, update, and delete, and to_dict()
