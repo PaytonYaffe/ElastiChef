@@ -22,6 +22,12 @@ psycopg2-binary==2.9.13
 # slow; the first *run* is also slow, because it downloads the model weights.
 sentence-transformers==3.0.1
 
+# --- LLM API ---
+
+
+# --- LLM ---
+google-genai==2.25.0
+
 # --- Config ---
 python-dotenv==1.2.3
 

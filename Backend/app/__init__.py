@@ -20,4 +20,7 @@ def create_app():
 
     from app.models import user, recipe  # noqa: F401 -- registers models with SQLAlchemy metadata
 
+    from app.routes.llm import bp as llm_bp
+    app.register_blueprint(llm_bp)
+
     return app
