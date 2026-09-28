@@ -1,16 +1,47 @@
-# React + Vite
+# ElastiChef
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A simple React frontend prototype for a recipe/nutrition assistant. Helps people track daily
+calorie/protein goals and get recipe suggestions (currently mocked, will be backed by a RAG LLM
+later).
 
-Currently, two official plugins are available:
+## Prerequisites
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- [Node.js](https://nodejs.org/) 18+ (includes `npm`)
 
-## React Compiler
+## Getting started
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+1. Install dependencies:
 
-## Expanding the Oxlint configuration
+   ```powershell
+   npm install
+   ```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+2. Start the dev server:
+
+   ```powershell
+   npm run dev
+   ```
+
+3. Open the app in your browser at the URL printed in the terminal (usually
+   [http://localhost:5173](http://localhost:5173)).
+
+## Other commands
+
+- `npm run build` — build a production bundle into `dist/`.
+- `npm run preview` — locally preview the production build.
+
+## Project structure
+
+```
+src/
+  main.jsx                     # React entry point
+  App.jsx                      # Page layout
+  components/
+    GoalTracker.jsx             # Calorie/protein goal + meal logging
+    RecipeAssistant.jsx         # Chat-style recipe suggestions (mocked)
+```
+
+## Notes
+
+Recipe suggestions in `RecipeAssistant.jsx` are placeholder logic (`getMockSuggestions`). Replace
+this with a real API call once the RAG LLM backend is available.
