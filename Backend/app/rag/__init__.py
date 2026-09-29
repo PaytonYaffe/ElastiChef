@@ -1,11 +1,14 @@
 """The RAG pipeline: embed -> retrieve -> generate.
 
-Two of the three stages exist. `retriever.py` (pgvector similarity search) is
-the missing middle: until it lands, `generate` takes chunks directly, so it can
-be exercised with hand-written passages.
+All three stages exist, and `answer()` in `pipeline.py` runs them end to end.
+Retrieval draws on two sources: recipes by pgvector similarity search, and
+nutrition facts from the USDA FoodData Central API.
 
-Both stages sit behind their own small interfaces -- `BaseEmbedder` and
-`BaseGenerator` -- so neither pins the project to a vendor.
+Each stage sits behind its own small interface -- `BaseEmbedder`,
+`BaseRetriever` and `BaseGenerator` -- so none pins the project to a vendor.
+
+`indexer.py` (fills `recipe_embeddings`) is not re-exported: it is run as
+`python -m app.rag.indexer`, and importing it here would load it twice.
 """
 
 from .embedder import (
@@ -31,6 +34,18 @@ from .generator import (
     get_generator,
     reset_generator,
 )
+from .retriever import (
+    BaseRetriever,
+    CompositeRetriever,
+    PgVectorRecipeRetriever,
+    RetrievalError,
+    RetrievedChunk,
+    UsdaNutritionRetriever,
+    get_retriever,
+    recipe_to_passage,
+    reset_retriever,
+)
+from .pipeline import Answer, answer
 
 # `DEFAULT_MODEL` is the embedder's. The generator's is `generator.DEFAULT_MODEL`
 # -- both are re-exported under their own module, not flattened, because two
@@ -48,6 +63,16 @@ __all__ = [
     "SentenceTransformerEmbedder",
     "get_embedder",
     "reset_embedder",
+    # retrieve
+    "BaseRetriever",
+    "CompositeRetriever",
+    "PgVectorRecipeRetriever",
+    "RetrievalError",
+    "RetrievedChunk",
+    "UsdaNutritionRetriever",
+    "get_retriever",
+    "recipe_to_passage",
+    "reset_retriever",
     # generate
     "DEFAULT_MAX_OUTPUT_TOKENS",
     "DEFAULT_TEMPERATURE",
@@ -59,4 +84,7 @@ __all__ = [
     "build_prompt",
     "get_generator",
     "reset_generator",
+    # end to end
+    "Answer",
+    "answer",
 ]
