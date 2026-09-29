@@ -13,13 +13,15 @@ env/
 htmlcov/
 
 # --- Node / React ---
-Frontend/node_modules/
-Frontend/dist/
-Frontend/build/
+**/node_modules/
+**/dist/
+**/build/
+**/coverage/
 
 # --- Secrets / local config ---
 **/.env
-.env.local
+**/.env.*
+!**/.env.example
 
 # --- Data dumps (the recipe CSV and USDA payloads are far too big for git) ---
 data/
