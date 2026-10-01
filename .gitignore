@@ -26,6 +26,7 @@ htmlcov/
 # --- Data dumps (the recipe CSV and USDA payloads are far too big for git) ---
 data/
 *.csv
+!data\ loading/canonical_pairs.csv
 
 # --- Model weights, if anyone points the HuggingFace cache at the repo ---
 models/
