@@ -1,4 +1,4 @@
-"""Pipeline tests. Offline: both stages are fakes."""
+"""Pipeline tests. Use a fake retriever and fake generator (no internet needed)."""
 
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ def test_passes_passage_texts_in_order_and_returns_them_as_sources():
 
 
 def test_nothing_retrieved_still_asks_the_generator():
-    """The generator's prompt turns no passages into an honest "can't answer"."""
+    """Even with no passages, Gemini is still asked (it will say it doesn't know)."""
     generator = RecordingGenerator()
 
     result = answer("q", retriever=FakeRetriever(chunks=[]), generator=generator)

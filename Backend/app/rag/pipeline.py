@@ -1,9 +1,4 @@
-"""The whole pipeline: question -> retrieve -> generate -> answer with sources.
-
-Deliberately thin. Each stage owns its own errors (`RetrievalError`,
-`EmbeddingError`, `GenerationError`) and they pass through unchanged, so a
-route can tell "the database is down" from "Gemini is rate-limiting us".
-"""
+"""Pipeline: question -> retrieve passages -> Gemini answer with sources."""
 
 from __future__ import annotations
 
@@ -15,10 +10,9 @@ from .retriever import BaseRetriever, RetrievedChunk, get_retriever
 
 @dataclass
 class Answer:
-    """The generated text and the passages it was given.
+    """The answer text plus the passages it used.
 
-    `sources[i]` is passage `[i + 1]` in the prompt, so a citation like `[2]`
-    in `text` resolves to `sources[1]` -- which carries the recipe or USDA link.
+    Citation [1] in `text` is `sources[0]`, [2] is `sources[1]`, and so on.
     """
 
     text: str
@@ -31,7 +25,7 @@ def answer(
     retriever: BaseRetriever | None = None,
     generator: BaseGenerator | None = None,
 ) -> Answer:
-    """Answer `question` from retrieved passages only."""
+    """Answer `question` using only the passages the retriever finds."""
     chunks = (retriever or get_retriever()).retrieve(question)
     text = (generator or get_generator()).generate(question, [c.text for c in chunks])
     return Answer(text=text, sources=chunks)

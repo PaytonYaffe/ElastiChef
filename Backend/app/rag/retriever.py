@@ -1,16 +1,8 @@
-"""Question -> relevant passages. The middle stage of the RAG pipeline.
+"""Retriever: finds the passages that answer a question.
 
-Same shape as `embedder.py` and `generator.py`: no web framework imported. Two
-sources sit behind one interface:
-
-  * recipes, by pgvector cosine search over `recipe_embeddings` (vectors written
-    by `indexer.py`, from the same `recipe_to_passage` text shown here);
-  * nutrition facts, by keyword search against the USDA FoodData Central API.
-
-The tables are referenced with SQLAlchemy Core rather than the Flask models, so
-this module stays importable without an app. `test_models_match_migrations`
-still catches a model drifting from the migrations; if a column here is renamed,
-the `db` tests in `test_retriever.py` are what break.
+Two sources:
+  * recipes from our Postgres database, found by vector similarity (pgvector)
+  * nutrition facts from the USDA FoodData Central API
 """
 
 from __future__ import annotations
@@ -31,7 +23,7 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
-from ._env import _env_float, _env_int  # importing this also loads `.env`
+from ._env import _env_float, _env_int  # also loads .env
 from .embedder import DEFAULT_DIM, BaseEmbedder, get_embedder
 
 DEFAULT_RECIPE_K = 4
@@ -40,10 +32,11 @@ DEFAULT_FDC_TIMEOUT = 10.0
 
 FDC_SEARCH_URL = "https://api.nal.usda.gov/fdc/v1/foods/search"
 FDC_DEMO_KEY = "DEMO_KEY"
-# Generic foods only. Their values are per 100 g, which makes every passage
-# comparable; Branded adds thousands of near-duplicate products per query.
+# Generic foods only (values per 100 g). Branded foods add lots of duplicates.
 FDC_DATA_TYPES = ("Foundation", "SR Legacy")
 
+# The database tables we read. Written here directly so this file
+# doesn't need the Flask app to run.
 recipes = table(
     "recipes",
     column("id", Integer),
@@ -65,22 +58,17 @@ recipe_metadata = table(
 
 
 class RetrievalError(RuntimeError):
-    """Any failure retrieving passages.
-
-    Callers catch this rather than a SQLAlchemy or urllib exception type, so
-    swapping a source never ripples outward. `EmbeddingError` from embedding the
-    query is not wrapped: it already is ours.
-    """
+    """Raised when a search fails (database down, USDA unreachable, etc.)."""
 
 
 @dataclass(frozen=True)
 class RetrievedChunk:
-    """One passage, plus enough to cite it.
+    """One passage found by a search.
 
-    `text` is what the generator sees. The rest is for the caller: `link` and
-    `source_id` let the frontend turn a `[2]` citation into a real link.
-    `score` is only comparable within one source -- cosine distance for
-    recipes (lower is closer), FDC's search score for USDA (higher is better).
+    `text` is what Gemini reads. The other fields let the frontend show
+    and link the source. `score` means different things per source:
+    cosine distance for recipes (lower = closer), USDA's own score for
+    nutrition (higher = better).
     """
 
     source: str  # "recipe" or "usda"
@@ -92,26 +80,23 @@ class RetrievedChunk:
 
 
 class BaseRetriever:
-    """The whole interface. Keep it this small."""
+    """What every retriever must do."""
 
     def retrieve(self, query: str, k: int | None = None) -> list[RetrievedChunk]:
-        """Up to `k` passages for `query`, best first. `[]` when nothing matched."""
+        """Return up to `k` passages for `query`, best first."""
         raise NotImplementedError
 
     def status(self) -> str:
-        """One-line health string, for a /health endpoint to surface."""
+        """Short health message."""
         return "ok"
 
 
 def _as_lines(raw: str) -> list[str]:
-    """The recipe CSV stores ingredients and directions as JSON lists in text.
-
-    Anything that isn't one is kept as a single line rather than dropped: a
-    malformed row should still be searchable by what it does say.
-    """
+    """Turn the dataset's JSON list text into a Python list of lines."""
     try:
         items = json.loads(raw)
     except (TypeError, ValueError):
+        # Not JSON: keep the text as one line instead of losing it.
         return [raw.strip()] if raw and raw.strip() else []
     if isinstance(items, list):
         return [str(s).strip() for s in items if str(s).strip()]
@@ -119,11 +104,11 @@ def _as_lines(raw: str) -> list[str]:
 
 
 def recipe_to_passage(title: str, ingredients: str, directions: str) -> str:
-    """A recipe as text. The single definition, used on both sides of the index.
+    """Turn one recipe into a paragraph of text.
 
-    The indexer embeds exactly this string and the retriever hands exactly this
-    string to the generator, so what was matched is what gets read. Change it
-    and every recipe needs re-embedding (`python -m app.rag.indexer --reindex`).
+    The indexer embeds this text, and Gemini reads this same text,
+    so search and answer always see the same thing. If you change it,
+    re-run the indexer with --reindex.
     """
     parts = [f"Recipe: {title.strip()}"]
     ingredient_lines = _as_lines(ingredients)
@@ -143,13 +128,11 @@ def _check_query(query: str) -> str:
 
 
 class PgVectorRecipeRetriever(BaseRetriever):
-    """Nearest recipes by cosine distance, via pgvector's HNSW index.
+    """Finds the recipes whose vectors are closest to the question's vector.
 
-    Sessions: with no `session_factory`, each search opens its own session on
-    DATABASE_URL and closes it, so nothing is shared between threads and a
-    failed query can't poison the next one. A Flask route passes
-    `session_factory=lambda: db.session` instead; that session is then the
-    caller's to manage, and is neither closed nor rolled back here.
+    By default each search opens and closes its own database session.
+    You can pass `session_factory` to use an existing session instead
+    (for example Flask's `db.session`).
     """
 
     def __init__(
@@ -165,7 +148,7 @@ class PgVectorRecipeRetriever(BaseRetriever):
         self._lock = threading.Lock()
         self._embedder = embedder
         self.k = max(1, k or _env_int("RETRIEVAL_RECIPE_K", DEFAULT_RECIPE_K))
-        # A negative sentinel means "unset": 0.0 is a legitimate, strict cutoff.
+        # -1 means "no cutoff". (0.0 is a real, very strict cutoff.)
         self.max_distance = (
             max_distance if max_distance is not None
             else _env_float("RETRIEVAL_MAX_DISTANCE", -1.0)
@@ -184,17 +167,16 @@ class PgVectorRecipeRetriever(BaseRetriever):
         *,
         ingredients: Sequence[str] | None = None,
     ) -> list[RetrievedChunk]:
-        """Up to `k` recipes nearest `query`.
+        """Return up to `k` recipes closest to `query`.
 
-        `ingredients` restricts results to recipes containing all of them, by
-        their cleaned names in `recipe_metadata` -- the "what can I make" query.
+        If `ingredients` is given, only recipes containing all of them count.
         """
         query = _check_query(query)
         k = max(1, k or self.k)
         vector = self.embedder.embed_query(query)
 
-        # `.cosine_distance()` compiles to `<=>`, the operator the HNSW index was
-        # built for (`vector_cosine_ops`). Any other metric here is a full scan.
+        # Order by cosine distance (closest first). This matches the
+        # database's HNSW index, which keeps the search fast.
         distance = recipe_embeddings.c.embedding.cosine_distance(vector).label("distance")
         stmt = (
             select(
@@ -238,7 +220,7 @@ class PgVectorRecipeRetriever(BaseRetriever):
         return f"ok: pgvector recipes, k={self.k}, max_distance={cutoff}"
 
     def _sessions(self) -> sessionmaker:
-        """The session maker over DATABASE_URL, built on first use."""
+        """Create the database connection on first use."""
         if self._own_sessions is None:
             with self._lock:
                 if self._own_sessions is None:
@@ -246,9 +228,8 @@ class PgVectorRecipeRetriever(BaseRetriever):
         return self._own_sessions
 
 
-# Which FDC nutrients make it into a passage, in order. Keyed by nutrientId,
-# which is stable where names are not ("Energy" vs "Energy (Atwater General
-# Factors)"). Foundation foods often report energy only under the Atwater ids.
+# Nutrients we show, by USDA nutrient id (ids are more stable than names).
+# Energy can be stored under any of these three ids.
 _ENERGY_IDS = (1008, 2047, 2048)
 _NUTRIENTS = (
     (1003, "protein"),
@@ -259,7 +240,7 @@ _NUTRIENTS = (
     (1093, "sodium"),
 )
 
-# FDC search is keyword search: question words only dilute the match.
+# Common question words. USDA search matches keywords, so we drop these.
 _FILLER = frozenset("""
     a an and are as at be by can do does for from give has have how i in is it
     its me much many my of on or per please show tell than that the there this
@@ -268,14 +249,10 @@ _FILLER = frozenset("""
 
 
 def usda_query(question: str) -> str:
-    """Strip a question down to the words FDC can match on.
-
-    Falls back to the original when nothing survives, so a query made only of
-    filler still searches for *something* rather than sending an empty string.
-    """
+    """Keep only the useful words, e.g. "how much protein in eggs" -> "protein eggs"."""
     words = re.findall(r"[a-z0-9]+", question.lower())
     kept = [w for w in words if w not in _FILLER]
-    return " ".join(kept) or question.strip()
+    return " ".join(kept) or question.strip()  # nothing left? use the original
 
 
 def _format_amount(value: float, unit: str) -> str:
@@ -286,7 +263,7 @@ def _format_amount(value: float, unit: str) -> str:
 
 
 def food_to_passage(food: dict) -> str:
-    """One FDC search hit as text. Values are per 100 g for the data types we ask for."""
+    """Turn one USDA search result into a line of text (values per 100 g)."""
     by_id = {n.get("nutrientId"): n for n in food.get("foodNutrients", [])}
     amounts = []
 
@@ -311,11 +288,7 @@ def food_to_passage(food: dict) -> str:
 
 
 class UsdaNutritionRetriever(BaseRetriever):
-    """Nutrition facts from the USDA FoodData Central search API.
-
-    Uses stdlib `urllib`, so it adds no dependency. The key goes in the URL
-    because that is how FDC takes it; it is never put in an error message.
-    """
+    """Looks up nutrition facts with the USDA FoodData Central API."""
 
     def __init__(
         self,
@@ -351,7 +324,7 @@ class UsdaNutritionRetriever(BaseRetriever):
         return f"ok: USDA FoodData Central, key from {key}, k={self.k}"
 
     def _search(self, query: str, k: int) -> dict:
-        """POST the search. Split out so tests can replace the network call."""
+        """Call the USDA search API. (Tests replace this to avoid the network.)"""
         url = f"{FDC_SEARCH_URL}?{urllib.parse.urlencode({'api_key': self._api_key})}"
         body = json.dumps(
             {"query": query, "dataType": list(FDC_DATA_TYPES), "pageSize": k}
@@ -364,8 +337,7 @@ class UsdaNutritionRetriever(BaseRetriever):
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 return json.load(response)
         except urllib.error.HTTPError as exc:
-            # Not `str(exc)`: HTTPError's message carries the URL, and the URL
-            # carries the key.
+            # Don't include the original error: its URL contains our API key.
             if exc.code == 429:
                 raise RetrievalError(
                     "USDA FoodData Central rate limit hit. Set FDC_API_KEY "
@@ -381,11 +353,10 @@ class UsdaNutritionRetriever(BaseRetriever):
 
 
 class CompositeRetriever(BaseRetriever):
-    """Several sources, each with its own `k`, concatenated in source order.
+    """Runs several retrievers and combines their results.
 
-    No cross-ranking: a cosine distance and an FDC search score measure
-    different things. A source that fails is skipped, so a USDA outage still
-    leaves recipe answers; only when every source fails does this raise.
+    If one source fails, the others still return results.
+    It only raises an error if every source fails.
     """
 
     def __init__(self, retrievers: Sequence[BaseRetriever]) -> None:
@@ -395,7 +366,7 @@ class CompositeRetriever(BaseRetriever):
         self.last_errors: list[str] = []
 
     def retrieve(self, query: str, k: int | None = None) -> list[RetrievedChunk]:
-        """`k`, when given, applies to each source rather than to the total."""
+        """`k` is per source, not total."""
         query = _check_query(query)
         chunks: list[RetrievedChunk] = []
         errors: list[str] = []
@@ -419,7 +390,7 @@ class CompositeRetriever(BaseRetriever):
 
 
 def default_sessionmaker() -> sessionmaker:
-    """Sessions on DATABASE_URL, built without Flask. Shared with `indexer.py`."""
+    """Connect to the database in DATABASE_URL. Also used by indexer.py."""
     url = os.getenv("DATABASE_URL")
     if not url:
         raise RetrievalError(
@@ -434,7 +405,7 @@ _default_lock = threading.Lock()
 
 
 def get_retriever() -> BaseRetriever:
-    """Return the process-wide retriever: recipes, then USDA nutrition."""
+    """Return the shared retriever (recipes + USDA), creating it once."""
     global _default
 
     if _default is None:
@@ -448,7 +419,7 @@ def get_retriever() -> BaseRetriever:
 
 
 def reset_retriever() -> None:
-    """Drop the cached retriever. For tests that change the environment."""
+    """Forget the shared retriever. Used by tests."""
     global _default
 
     _default = None

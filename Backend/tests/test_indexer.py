@@ -1,4 +1,4 @@
-"""Indexer tests. Need the Postgres container (`docker compose up -d`); skip without it."""
+"""Indexer tests. Need the local Postgres database (skipped without it)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ pytestmark = pytest.mark.db
 
 
 class CountingEmbedder(BaseEmbedder):
-    """Every text becomes the same unit vector along `axis`; records what it saw."""
+    """Fake embedder: returns the same simple vector for every text and remembers the texts."""
 
     def __init__(self, axis: int = 0):
         self.axis = axis

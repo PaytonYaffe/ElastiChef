@@ -1,14 +1,8 @@
-"""Retriever tests, in three tiers.
+"""Retriever tests.
 
-The offline tier runs everywhere: the interface contract, passage building, the
-USDA client against canned responses, and how the composite handles failure.
-
-The `db` tier needs the Postgres container (`docker compose up -d`) and skips
-without it. It uses one-hot query vectors, so which recipe is nearest is known
-exactly rather than depending on what the real model thinks.
-
-The `live` tier calls USDA FoodData Central for real and skips without
-FDC_API_KEY (DEMO_KEY's rate limit would make it flaky).
+  * Most tests run offline, with fake USDA responses.
+  * `db` tests need the local Postgres database (skipped without it).
+  * The `live` test calls the real USDA API (skipped without FDC_API_KEY).
 """
 
 from __future__ import annotations
@@ -33,7 +27,7 @@ from app.rag.retriever import (
     usda_query,
 )
 
-# Trimmed from a real `foods/search` response (fdcId 171477).
+# A shortened copy of a real USDA search result, so tests don't need the internet.
 ROAST_CHICKEN = {
     "fdcId": 171477,
     "description": "Chicken, broilers or fryers, breast, meat only, cooked, roasted",
@@ -129,7 +123,7 @@ def test_max_distance_is_off_unless_set(monkeypatch):
     monkeypatch.setenv("RETRIEVAL_MAX_DISTANCE", "0.5")
     assert PgVectorRecipeRetriever(lambda: None).max_distance == 0.5
 
-    # 0 is a real (very strict) cutoff, not "unset".
+    # 0.0 means "only exact matches", which is different from no cutoff.
     assert PgVectorRecipeRetriever(lambda: None, max_distance=0.0).max_distance == 0.0
 
 
@@ -266,7 +260,7 @@ def one_hot(i: int) -> list[float]:
 
 
 class AxisEmbedder(BaseEmbedder):
-    """Embeds a query as the one-hot vector named in `axes`."""
+    """Fake embedder: each query gets a simple, known vector, so we know which recipe is closest."""
 
     def __init__(self, axes: dict[str, int]):
         self.axes = axes

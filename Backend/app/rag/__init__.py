@@ -1,14 +1,11 @@
 """The RAG pipeline: embed -> retrieve -> generate.
 
-All three stages exist, and `answer()` in `pipeline.py` runs them end to end.
-Retrieval draws on two sources: recipes by pgvector similarity search, and
-nutrition facts from the USDA FoodData Central API.
+  * embedder.py  - turns text into vectors
+  * retriever.py - finds passages (recipes + USDA nutrition)
+  * generator.py - Gemini writes the answer from those passages
+  * pipeline.py  - `answer()` runs all three
 
-Each stage sits behind its own small interface -- `BaseEmbedder`,
-`BaseRetriever` and `BaseGenerator` -- so none pins the project to a vendor.
-
-`indexer.py` (fills `recipe_embeddings`) is not re-exported: it is run as
-`python -m app.rag.indexer`, and importing it here would load it twice.
+indexer.py is run on its own (`python -m app.rag.indexer`), so it isn't imported here.
 """
 
 from .embedder import (
@@ -47,10 +44,8 @@ from .retriever import (
 )
 from .pipeline import Answer, answer
 
-# `DEFAULT_MODEL` is the embedder's. The generator's is `generator.DEFAULT_MODEL`
-# -- both are re-exported under their own module, not flattened, because two
-# constants with the same name and different meanings is how the wrong one gets
-# imported.
+# Note: DEFAULT_MODEL here is the embedder's model.
+# The generator's model is generator.DEFAULT_MODEL.
 
 __all__ = [
     # embed
