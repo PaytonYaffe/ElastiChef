@@ -23,6 +23,7 @@ from app.rag.retriever import (
     RetrievedChunk,
     UsdaNutritionRetriever,
     food_to_passage,
+    full_link,
     recipe_to_passage,
     usda_query,
 )
@@ -97,6 +98,15 @@ def test_recipe_passage_keeps_text_that_is_not_json():
     passage = recipe_to_passage("Toast", "bread, butter", "")
 
     assert passage == "Recipe: Toast\nIngredients: bread, butter"
+
+
+def test_full_link_adds_http_to_dataset_links():
+    """Dataset links have no "http://", so the browser couldn't open them."""
+    assert full_link("www.cookbooks.com/Recipe-Details.aspx?id=44874") == \
+        "http://www.cookbooks.com/Recipe-Details.aspx?id=44874"
+    assert full_link("https://example.com/pie") == "https://example.com/pie"  # already fine
+    assert full_link("") is None  # no link: nothing to click
+    assert full_link(None) is None
 
 
 def test_blank_query_is_rejected_before_touching_the_database():
@@ -308,7 +318,7 @@ def test_nearest_recipe_comes_first(session):
     assert [h.source_id for h in hits] == [near.id, far.id]
     assert hits[0].score == pytest.approx(0.0)
     assert hits[0].text.startswith("Recipe: Near\nIngredients: salt")
-    assert hits[0].link == "example.com/Near"
+    assert hits[0].link == "http://example.com/Near"
 
 
 @pytest.mark.db

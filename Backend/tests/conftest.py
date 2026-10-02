@@ -9,12 +9,8 @@ in the same Docker container as the dev database; start it with
 
 import os
 
-from dotenv import load_dotenv
-
-load_dotenv()  # so TEST_DATABASE_URL can live in .env like everything else
-
 TEST_DATABASE_URL = os.getenv(
-    "TEST_DATABASE_URL", "postgresql://elastichef_user:devpass@localhost:5432/elastichef_test")
+    "TEST_DATABASE_URL", "postgresql+psycopg2://user:pass@localhost:5432/elastichef_test")
 # must be set before `config` is imported; load_dotenv won't override an existing variable
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 

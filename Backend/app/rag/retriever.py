@@ -120,6 +120,21 @@ def recipe_to_passage(title: str, ingredients: str, directions: str) -> str:
     return "\n".join(parts)
 
 
+def full_link(link: str | None) -> str | None:
+    """Make a dataset link clickable.
+
+    The dataset stores links like "www.cookbooks.com/...", without "http://".
+    A browser would treat that as a page on our own site, so we add it.
+    (http, not https: some old recipe sites don't support https.)
+    """
+    link = (link or "").strip()
+    if not link:
+        return None
+    if link.startswith(("http://", "https://")):
+        return link
+    return "http://" + link
+
+
 def _check_query(query: str) -> str:
     query = (query or "").strip()
     if not query:
@@ -209,7 +224,7 @@ class PgVectorRecipeRetriever(BaseRetriever):
                 title=row.title,
                 text=recipe_to_passage(row.title, row.ingredients, row.directions),
                 score=float(row.distance),
-                link=row.link or None,
+                link=full_link(row.link),
             )
             for row in rows
             if self.max_distance is None or row.distance <= self.max_distance
