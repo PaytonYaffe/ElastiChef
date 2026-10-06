@@ -16,6 +16,7 @@ alembic==1.20.0
 Mako==1.4.1
 greenlet==3.5.6
 psycopg2-binary==2.9.13
+pgvector==0.5.0
 
 # --- LLM ---
 # The unified Google Gen AI SDK. NOT `google-generativeai`, which was deprecated
@@ -26,12 +27,6 @@ google-genai==2.25.0
 # Pulls in torch, which is a ~200MB+ download on its own. The first install is
 # slow; the first *run* is also slow, because it downloads the model weights.
 sentence-transformers==3.0.1
-
-# --- LLM API ---
-
-
-# --- LLM ---
-google-genai==2.25.0
 
 # --- Config ---
 python-dotenv==1.2.3

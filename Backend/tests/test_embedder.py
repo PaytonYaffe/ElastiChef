@@ -1,12 +1,7 @@
-"""Embedder tests, run against hand-written chunks.
+"""Embedder tests, using short hand-written food and recipe texts.
 
-No database and no ingested data: the point is that the embedder can be proven
-correct today, while the real corpus is still being built. The chunks below are
-written to look like what chunking will eventually produce -- a short prose
-line per food or recipe -- so the semantic tests exercise realistic text.
-
-The model weights download on first run, so every test here skips cleanly when
-the model can't be loaded rather than failing a CI job that has no network.
+No database needed. The model downloads on the first run; if it can't
+load (e.g. no internet), these tests are skipped instead of failing.
 """
 
 from __future__ import annotations
@@ -44,7 +39,7 @@ CHUNKS = [
 
 @pytest.fixture(scope="module")
 def embedder() -> SentenceTransformerEmbedder:
-    """One embedder for the whole module, warmed up so the load cost is paid once."""
+    """Load the model once and share it with every test in this file."""
     instance = SentenceTransformerEmbedder()
     try:
         instance.embed_query("warm up")
@@ -54,7 +49,7 @@ def embedder() -> SentenceTransformerEmbedder:
 
 
 def cosine(a: list[float], b: list[float]) -> float:
-    """Cosine similarity. A plain dot product, since vectors come back normalized."""
+    """How similar two vectors are (1 = same meaning, 0 = unrelated)."""
     return sum(x * y for x, y in zip(a, b))
 
 
@@ -67,8 +62,7 @@ def test_returns_one_vector_of_the_right_width_per_text(embedder):
 
 
 def test_vectors_are_plain_floats(embedder):
-    # numpy scalars pass an `== float` style check but break json.dumps and
-    # psycopg parameter binding, so assert the concrete type.
+    # Must be plain Python floats, or the database and JSON can't use them.
     vector = embedder.embed_query(FOOD_CHICKEN)
 
     assert isinstance(vector, list)
@@ -76,7 +70,7 @@ def test_vectors_are_plain_floats(embedder):
 
 
 def test_vectors_are_normalized(embedder):
-    """Unit norm is what lets cosine distance and inner product agree in pgvector."""
+    """Every vector should have length 1."""
     for vector in embedder.embed_documents(CHUNKS):
         norm = math.sqrt(sum(value * value for value in vector))
         assert norm == pytest.approx(1.0, abs=1e-5)
@@ -90,7 +84,7 @@ def test_embedding_is_deterministic(embedder):
 
 
 def test_query_and_document_paths_agree(embedder):
-    """embed_query must not drift from embed_documents, or retrieval breaks silently."""
+    """A question and a document with the same text must get the same vector."""
     from_query = embedder.embed_query(FOOD_SALMON)
     from_documents = embedder.embed_documents([FOOD_SALMON])[0]
 
@@ -98,11 +92,7 @@ def test_query_and_document_paths_agree(embedder):
 
 
 def test_relevant_chunk_outranks_irrelevant_one(embedder):
-    """The test that actually proves the model works.
-
-    A stub returning zeros or random vectors passes every check above and fails
-    this one.
-    """
+    """Proves the model understands meaning: the chicken text should win."""
     query = embedder.embed_query("how much protein is in chicken breast?")
     vectors = dict(zip(CHUNKS, embedder.embed_documents(CHUNKS)))
 
@@ -123,7 +113,7 @@ def test_nearest_chunk_is_the_right_one_for_a_recipe_query(embedder):
 
 
 def test_unrelated_text_is_not_a_near_match(embedder):
-    """Guards against a collapsed model, where everything looks similar to everything."""
+    """Unrelated text should not look similar to food text."""
     query = embedder.embed_query("how much protein is in chicken breast?")
     unrelated = cosine(query, embedder.embed_query(UNRELATED))
 
@@ -135,7 +125,7 @@ def test_empty_input_returns_empty_list(embedder):
 
 
 def test_mismatched_dimension_is_reported_clearly():
-    """A wrong EMBEDDING_DIM must fail here, not later inside a database insert."""
+    """A wrong EMBEDDING_DIM should give a clear error right away."""
     misconfigured = SentenceTransformerEmbedder(dim=768)
 
     try:

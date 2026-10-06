@@ -1,9 +1,7 @@
-"""Question + retrieved chunks -> grounded answer. The last stage of the RAG pipeline.
+"""Generator: Gemini writes an answer using only the passages we give it.
 
-Same shape as `embedder.py`: no web framework imported, no database connection
-opened.
-
-The model is `gemini-3.5-flash-lite`, called through the `google-genai` SDK.
+Model: `gemini-3.5-flash-lite`, called with the `google-genai` library.
+Needs GEMINI_API_KEY in .env.
 """
 
 from __future__ import annotations
@@ -13,7 +11,7 @@ import threading
 import time
 from typing import Sequence
 
-from ._env import _env_float, _env_int  # importing this also loads `.env`
+from ._env import _env_float, _env_int  # also loads .env
 
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_TEMPERATURE = 0.2
@@ -23,6 +21,7 @@ DEFAULT_BACKOFF_SECONDS = 2.0
 
 API_KEY_VARS = ("GEMINI_API_KEY", "GOOGLE_API_KEY")
 
+# The rules Gemini follows. This is what stops it from making things up.
 SYSTEM_INSTRUCTION = """\
 You are a careful assistant answering questions about food, nutrition, and recipes.
 
@@ -38,32 +37,26 @@ world for this question.
 
 
 class GenerationError(RuntimeError):
-    """Any failure producing an answer.
-
-    Callers catch this rather than a `google.genai` exception type, so swapping
-    the provider never ripples outward.
-    """
+    """Raised when Gemini fails to produce an answer."""
 
 
 class GeneratorUnavailable(GenerationError):
-    """The generator could not be used -- SDK not installed, or no API key."""
+    """Gemini can't be used: library not installed, or no API key."""
 
 
 class RateLimited(GenerationError):
-    """The API returned 429 and the retries were exhausted.
+    """Gemini said "too many requests" (429), even after retrying.
 
-    Its own type because on the free tier this is normal, not a bug. A caller can catch it specifically to back off or degrade, instead of
-    treating it like a malformed request.
+    Normal on the free tier, so it gets its own error type.
     """
 
 
 class BaseGenerator:
-    """The whole interface. Keep it this small.
-    """
+    """What every generator must do."""
 
     @property
     def model_name(self) -> str:
-        """The pinned model ID this generator calls."""
+        """The model this generator uses."""
         raise NotImplementedError
 
     def generate(self, question: str, chunks: Sequence[str]) -> str:
@@ -71,20 +64,15 @@ class BaseGenerator:
         raise NotImplementedError
 
     def status(self) -> str:
-        """One-line health string, for a /health endpoint to surface."""
+        """Short health message."""
         return "ok"
 
 
 def build_prompt(question: str, chunks: Sequence[str]) -> str:
-    """Assemble the user turn: numbered context, then the question.
+    """Build the message for Gemini: numbered passages, then the question.
 
-    Split out and named because this is the piece that decides whether the
-    answer is trustworthy. The numbering is what makes the citations in
-    `SYSTEM_INSTRUCTION` resolvable, so the two are edited together.
-
-    An empty `chunks` is deliberately not an error: it is what a retriever
-    returns when nothing matched, and the honest answer to that is the model
-    saying it has no basis to answer rather than the pipeline raising.
+    The numbers [1], [2]... are what Gemini cites in its answer.
+    No passages is fine: Gemini will then say it doesn't know.
     """
     if not chunks:
         context = "(no context passages were retrieved)"
@@ -95,8 +83,7 @@ def build_prompt(question: str, chunks: Sequence[str]) -> str:
 
 
 class GeminiGenerator(BaseGenerator):
-    """Gemini via the `google-genai` SDK.
-    """
+    """Answers questions with Gemini."""
 
     def __init__(
         self,
@@ -114,8 +101,7 @@ class GeminiGenerator(BaseGenerator):
         self.max_output_tokens = max_output_tokens or _env_int(
             "GEMINI_MAX_OUTPUT_TOKENS", DEFAULT_MAX_OUTPUT_TOKENS
         )
-        # At least one attempt: a 0 here would skip the loop entirely and
-        # report a rate limit that was never hit.
+        # Always try at least once.
         self.max_retries = max(
             1,
             max_retries if max_retries is not None
@@ -135,7 +121,7 @@ class GeminiGenerator(BaseGenerator):
             raise GenerationError("Cannot generate an answer for an empty question.")
 
         client = self._load()
-        from google.genai import errors, types  # safe here: `_load` proved it imports
+        from google.genai import errors, types
 
         config = types.GenerateContentConfig(
             system_instruction=SYSTEM_INSTRUCTION,
@@ -157,21 +143,19 @@ class GeminiGenerator(BaseGenerator):
                         f"Gemini call to {self._model_name!r} failed "
                         f"({getattr(exc, 'code', 'no code')}): {exc}"
                     ) from exc
-                # 429. Sleep and retry, unless that was the last attempt.
+                # Too many requests: wait (2s, 4s, 8s...) and try again.
                 last_error = exc
                 if attempt < self.max_retries - 1:
                     time.sleep(DEFAULT_BACKOFF_SECONDS * (2**attempt))
                 continue
-            except Exception as exc:  # noqa: BLE001 - transport, timeout, bad arg
+            except Exception as exc:  # noqa: BLE001
                 raise GenerationError(
                     f"Gemini call to {self._model_name!r} failed: {exc}"
                 ) from exc
 
             text = (response.text or "").strip()
             if not text:
-                # A blocked or truncated response comes back with no text. Left
-                # alone this returns "" and looks like the model had nothing to
-                # say, which hides a safety block or a max_output_tokens cut.
+                # Empty answer usually means it was blocked or cut off.
                 raise GenerationError(
                     f"Gemini returned no text for {self._model_name!r}. The response was "
                     f"likely blocked or truncated at max_output_tokens="
@@ -186,7 +170,7 @@ class GeminiGenerator(BaseGenerator):
         ) from last_error
 
     def status(self) -> str:
-        """Health string. Reports whether a key is present, never the key."""
+        """Says whether a key is set (never shows the key itself)."""
         key_var = next((name for name in API_KEY_VARS if os.getenv(name)), None)
         if key_var is None:
             return f"no api key: set {API_KEY_VARS[0]}, model={self._model_name}"
@@ -198,11 +182,7 @@ class GeminiGenerator(BaseGenerator):
         )
 
     def _load(self):
-        """Return the client, building it on first call.
-
-        Double-checked locking, same as the embedder: the fast path is a plain
-        attribute read, and the lock only guards the one-time construction.
-        """
+        """Create the Gemini client on first use, then reuse it."""
         if self._client is not None:
             return self._client
 
@@ -219,9 +199,7 @@ class GeminiGenerator(BaseGenerator):
                 ) from exc
 
             if not any(os.getenv(name) for name in API_KEY_VARS):
-                # Checked before constructing the client so the error names the
-                # variable to set. The SDK's own failure arrives later, at the
-                # first call, and is far less obvious.
+                # Clear message telling you which setting to add.
                 raise GeneratorUnavailable(
                     f"No Gemini API key. Set {API_KEY_VARS[0]} in your .env "
                     f"(or {API_KEY_VARS[1]}). Create one at "
@@ -229,10 +207,9 @@ class GeminiGenerator(BaseGenerator):
                 )
 
             try:
-                # No api_key= argument: the SDK reads GEMINI_API_KEY/GOOGLE_API_KEY
-                # itself, which keeps the key out of our call sites and tracebacks.
+                # The library reads the API key from .env by itself.
                 self._client = genai.Client()
-            except Exception as exc:  # noqa: BLE001 - bad key format, bad config
+            except Exception as exc:  # noqa: BLE001
                 raise GeneratorUnavailable(
                     f"Could not build the Gemini client: {exc}"
                 ) from exc
@@ -245,12 +222,7 @@ _default_lock = threading.Lock()
 
 
 def get_generator() -> BaseGenerator:
-    """Return the process-wide generator.
-
-    A single shared instance so the client is built once per process rather
-    than once per request. Everything outside this module should go through
-    here instead of constructing a generator directly.
-    """
+    """Return the shared generator, creating it once."""
     global _default
 
     if _default is None:
@@ -261,7 +233,7 @@ def get_generator() -> BaseGenerator:
 
 
 def reset_generator() -> None:
-    """Drop the cached generator. For tests that change the environment."""
+    """Forget the shared generator. Used by tests."""
     global _default
 
     _default = None

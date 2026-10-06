@@ -2,21 +2,21 @@
 
     GET    /api/recipes             ?page=1&per_page=20&q=garlic  ->  {"recipes": [...], "page", "per_page", "total", "pages"}
     GET    /api/recipes/<id>        ->  {recipe}
-    POST   /api/recipes             {"title", "ingredients", "instructions", "user_id"}  ->  201 {recipe}
-    PUT    /api/recipes/<id>        all three text fields                                 ->  {recipe}
-    PATCH  /api/recipes/<id>        any subset of the three text fields                   ->  {recipe}
+    POST   /api/recipes             {"title", "ingredients", "directions", "link"?}  ->  201 {recipe}
+    PUT    /api/recipes/<id>        all three text fields, "link" optional         ->  {recipe}
+    PATCH  /api/recipes/<id>        any subset of the fields                        ->  {recipe}
     DELETE /api/recipes/<id>        ->  204
 
-There is no auth yet, so POST takes `user_id` in the body. Once login lands,
-replace that with the current user and check ownership on PUT/PATCH/DELETE.
+Recipes are a shared catalog with no owner; users save them through
+`RecipeBook`. Once login lands, restrict writes to admins.
 """
 
 from flask import Blueprint, jsonify, request
-from sqlalchemy import or_, select
+from sqlalchemy import delete, or_, select
 
 from app.extensions import db
-from app.models.recipe import Recipe
-from app.models.user import User
+from app.models.recipe import Recipe, RecipeEmbedding, RecipeMetadata
+from app.models.user import RecipeBook
 
 bp = Blueprint("recipes", __name__, url_prefix="/api")
 
@@ -26,7 +26,7 @@ MAX_PER_PAGE = 100
 # Mirrors the column width, so a long title is a 400 here rather than a
 # database error on commit.
 MAX_TITLE_CHARS = Recipe.title.type.length
-FIELDS = ("title", "ingredients", "instructions")
+FIELDS = ("title", "ingredients", "directions")
 
 
 def _not_found(recipe_id: int):
@@ -34,10 +34,11 @@ def _not_found(recipe_id: int):
 
 
 def _validate(body: dict, *, partial: bool) -> tuple[dict, str | None]:
-    """Pull the text fields out of `body`.
+    """Pull the recipe fields out of `body`.
 
     Returns (fields, error). With `partial`, missing fields are skipped, but
-    at least one must be present; without it, all are required.
+    at least one must be present; without it, all of FIELDS are required.
+    `link` is always optional and may be null to clear it.
     """
     fields = {}
     for name in FIELDS:
@@ -51,8 +52,15 @@ def _validate(body: dict, *, partial: bool) -> tuple[dict, str | None]:
             return {}, f"'{name}' must be a non-empty string."
         fields[name] = value.strip()
 
+    if "link" in body:
+        link = body["link"]
+        if link is not None and not isinstance(link, str):
+            return {}, "'link' must be a string or null."
+        # A blank string clears the link the same way null does.
+        fields["link"] = (link.strip() or None) if link is not None else None
+
     if not fields:
-        return {}, f"Provide at least one of: {', '.join(FIELDS)}."
+        return {}, f"Provide at least one of: {', '.join(FIELDS)}, link."
     if len(fields.get("title", "")) > MAX_TITLE_CHARS:
         return {}, f"'title' must be at most {MAX_TITLE_CHARS} characters."
     return fields, None
@@ -64,7 +72,7 @@ def list_recipes():
     per_page = request.args.get("per_page", DEFAULT_PER_PAGE, type=int)
     q = request.args.get("q", "").strip()
 
-    stmt = select(Recipe).order_by(Recipe.created_at.desc(), Recipe.id.desc())
+    stmt = select(Recipe).order_by(Recipe.id.desc())
     if q:
         stmt = stmt.where(or_(Recipe.title.ilike(f"%{q}%"), Recipe.ingredients.ilike(f"%{q}%")))
 
@@ -94,14 +102,7 @@ def create_recipe():
     if error:
         return jsonify(error=error), 400
 
-    # TODO(auth): take this from the logged-in user instead of the body.
-    user_id = body.get("user_id")
-    if not isinstance(user_id, int) or isinstance(user_id, bool):
-        return jsonify(error="'user_id' must be an integer."), 400
-    if db.session.get(User, user_id) is None:
-        return jsonify(error=f"User {user_id} not found."), 400
-
-    recipe = Recipe(user_id=user_id, **fields)
+    recipe = Recipe(**fields)
     db.session.add(recipe)
     db.session.commit()
     return jsonify(recipe.to_dict()), 201
@@ -130,6 +131,10 @@ def delete_recipe(recipe_id: int):
     if recipe is None:
         return _not_found(recipe_id)
 
+    # The foreign keys to recipes.id have no ON DELETE CASCADE, so clear the
+    # dependent rows first or the delete fails.
+    for model in (RecipeEmbedding, RecipeMetadata, RecipeBook):
+        db.session.execute(delete(model).where(model.recipe_id == recipe_id))
     db.session.delete(recipe)
     db.session.commit()
     return "", 204
