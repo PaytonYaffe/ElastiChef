@@ -16,13 +16,7 @@ import os
 import threading
 from typing import Sequence
 
-try:  # optional: lets `.env` work without making dotenv a hard dependency
-    from dotenv import load_dotenv
-
-    load_dotenv()
-except ImportError:  # pragma: no cover - exercised only in a bare install
-    pass
-
+from ._env import _env_int  # importing this also loads `.env`
 
 DEFAULT_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 DEFAULT_DIM = 384
@@ -56,10 +50,8 @@ class BaseEmbedder:
       * raise `EmbeddingError` or a subclass for any failure to embed, so no
         caller ever sees a vendor exception type.
 
-    None of that is checkable at runtime, so it is stated here as prose and
-    left to `tests/test_embedder.py`. The stubs below raise rather than
-    returning a placeholder, so a subclass that forgets one fails loudly at the
-    call instead of handing back `None`.
+    None of that is checkable at runtime, so it is stated here and
+    left to `tests/test_embedder.py`.
     """
 
     @property
@@ -73,10 +65,6 @@ class BaseEmbedder:
 
     def embed_query(self, text: str) -> list[float]:
         """Embed a search query as a document. Correct only for symmetric models.
-
-        An asymmetric model must override this: bge-style models want an
-        instruction prefix on the query side only, and putting that here leaves
-        every caller untouched.
         """
         return self.embed_documents([text])[0]
 
@@ -211,18 +199,3 @@ def reset_embedder() -> None:
     global _default
 
     _default = None
-
-
-def _env_int(name: str, default: int) -> int:
-    """Read an int from the environment, ignoring blanks and junk.
-
-    A malformed value falls back to the default rather than raising at import
-    time, which would take down the whole app over one bad `.env` line.
-    """
-    raw = (os.getenv(name) or "").strip()
-    if not raw:
-        return default
-    try:
-        return int(raw)
-    except ValueError:
-        return default
