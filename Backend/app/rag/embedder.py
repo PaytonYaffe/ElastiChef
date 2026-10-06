@@ -1,14 +1,11 @@
-"""Text -> vector. The first stage of the RAG pipeline.
+"""Embedder: turns text into a vector (a list of 384 numbers).
 
-Current design: this module imports no web framework and opens no database connection. 
+Uses the `sentence-transformers/all-MiniLM-L6-v2` model (~90MB, runs locally).
+Texts with similar meaning get similar vectors.
 
-The model is `sentence-transformers/all-MiniLM-L6-v2`: 384 dimensions, ~90MB
-
-  * The vector column in Postgres must be declared `vector(384)`. 
-  * Queries and documents must be embedded by the *same* model.
-
-Vectors come back L2-normalized, which makes cosine distance and inner product
-agree."""
+  * The database column must be `vector(384)` to match.
+  * Questions and recipes must use the same model.
+"""
 
 from __future__ import annotations
 
@@ -16,7 +13,7 @@ import os
 import threading
 from typing import Sequence
 
-from ._env import _env_int  # importing this also loads `.env`
+from ._env import _env_int  # also loads .env
 
 DEFAULT_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 DEFAULT_DIM = 384
@@ -25,61 +22,47 @@ DEFAULT_DEVICE = "cpu"
 
 
 class EmbeddingError(RuntimeError):
-    """Any failure producing embeddings.
-
-    Callers catch this rather than a `sentence_transformers` exception type, so
-    swapping the provider never ripples outward.
-    """
+    """Raised when embedding fails."""
 
 
 class ModelUnavailable(EmbeddingError):
-    """The model could not be loaded -- not installed, or the download failed."""
+    """The model couldn't load (not installed, or the download failed)."""
 
 
 class DimensionMismatch(EmbeddingError):
-    """The loaded model's width is not the width the database expects."""
+    """The model's vector size doesn't match the database's."""
 
 
 class BaseEmbedder:
-    """The whole interface. Keep it this small.
+    """What every embedder must do.
 
-    Subclasses must, for both embedding methods:
-
-      * return one vector per input text, in input order, each of width `dim`;
-      * return them L2-normalized, so cosine distance and inner product agree;
-      * raise `EmbeddingError` or a subclass for any failure to embed, so no
-        caller ever sees a vendor exception type.
-
-    None of that is checkable at runtime, so it is stated here and
-    left to `tests/test_embedder.py`.
+    Return one vector per text, in the same order, each of size `dim`,
+    and normalized (length 1). Checked in tests/test_embedder.py.
     """
 
     @property
     def dim(self) -> int:
-        """Output width. Must equal the `vector(N)` column width."""
+        """Vector size. Must match the database column."""
         raise NotImplementedError
 
     def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
-        """Embed corpus passages. Batched -- one model call per batch."""
+        """Embed many texts at once."""
         raise NotImplementedError
 
     def embed_query(self, text: str) -> list[float]:
-        """Embed a search query as a document. Correct only for symmetric models.
-        """
+        """Embed one question. Same as a document for this model."""
         return self.embed_documents([text])[0]
 
     def status(self) -> str:
-        """One-line health string, for a /health endpoint to surface."""
+        """Short health message."""
         return "ok"
 
 
 class SentenceTransformerEmbedder(BaseEmbedder):
-    """A local sentence-transformers model.
+    """The local MiniLM model.
 
-    Curretly loaded lazily. Loading takes a few seconds and allocates ~90MB, 
-    which is worth paying once on first use but not on every import 
-    an import-time load would slow every CLI invocation and every test collection, 
-    including the ones that never embed anything.
+    The model loads the first time it's used, not at startup,
+    so the app and tests start fast.
     """
 
     def __init__(
@@ -100,20 +83,13 @@ class SentenceTransformerEmbedder(BaseEmbedder):
 
     @property
     def dim(self) -> int:
-        """The *configured* width, available without loading the model.
-
-        Simply a check. The value is verified
-        against the real model in `_load`. By the time vector exists the
-        two are known to agree.
-        """
+        """The configured size. Checked against the real model when it loads."""
         return self._dim
 
     def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
         texts = list(texts)
         if not texts:
-            # Short circuit: `model.encode([])` is a needless load on an empty
-            # ingestion batch, which is a normal thing to hit at end of file.
-            return []
+            return []  # nothing to do, so don't load the model
 
         model = self._load()
         try:
@@ -122,13 +98,12 @@ class SentenceTransformerEmbedder(BaseEmbedder):
                 batch_size=self.batch_size,
                 normalize_embeddings=True,
                 convert_to_numpy=True,
-                show_progress_bar=False,  # tqdm corrupts CLI progress and test output
+                show_progress_bar=False,  # keeps terminal output clean
             )
-        except Exception as exc:  # noqa: BLE001 - vendor errors become ours
+        except Exception as exc:  # noqa: BLE001
             raise EmbeddingError(f"Embedding {len(texts)} texts failed: {exc}") from exc
 
-        # `.tolist()` yields plain floats. numpy's float32 survives neither
-        # `json.dumps` nor a psycopg parameter bind.
+        # Plain Python floats, so the database and JSON can handle them.
         return vectors.tolist()
 
     def status(self) -> str:
@@ -136,8 +111,7 @@ class SentenceTransformerEmbedder(BaseEmbedder):
         return f"{state}: {self.model_name}, dim={self._dim}, device={self.device}"
 
     def _load(self):
-        """Return the loaded model, loading it on first call.
-        """
+        """Load the model on first use, then reuse it."""
         if self._model is not None:
             return self._model
 
@@ -155,7 +129,7 @@ class SentenceTransformerEmbedder(BaseEmbedder):
 
             try:
                 model = SentenceTransformer(self.model_name, device=self.device)
-            except Exception as exc:  # noqa: BLE001 - network, disk, bad name
+            except Exception as exc:  # noqa: BLE001
                 raise ModelUnavailable(
                     f"Could not load embedding model {self.model_name!r} on device "
                     f"{self.device!r}: {exc}. The first run downloads weights from "
@@ -164,9 +138,8 @@ class SentenceTransformerEmbedder(BaseEmbedder):
 
             actual = model.get_sentence_embedding_dimension()
             if actual != self._dim:
-                # Caught here on purpose. Left alone, a wrong-width vector fails
-                # much later inside a database insert, with an error that names
-                # the column rather than the actual cause.
+                # Fail early with a clear message, instead of a confusing
+                # database error later.
                 raise DimensionMismatch(
                     f"Model {self.model_name!r} produces {actual}-dim vectors but "
                     f"EMBEDDING_DIM is {self._dim}. Set EMBEDDING_DIM={actual} and "
@@ -183,8 +156,7 @@ _default_lock = threading.Lock()
 
 
 def get_embedder() -> BaseEmbedder:
-    """Return the process-wide embedder.
-    """
+    """Return the shared embedder, creating it once."""
     global _default
 
     if _default is None:
@@ -195,7 +167,7 @@ def get_embedder() -> BaseEmbedder:
 
 
 def reset_embedder() -> None:
-    """Drop the cached embedder. For tests that change the environment."""
+    """Forget the shared embedder. Used by tests."""
     global _default
 
     _default = None

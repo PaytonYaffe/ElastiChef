@@ -1,24 +1,18 @@
-"""Environment parsing shared by the RAG modules.
+"""Helpers for reading settings from .env.
 
-Private to `app.rag`. Both the embedder and the generator read their tuning
-from the environment and must tolerate the same junk: a blank value, a stray
-quote, a half-edited `.env` line. A malformed value falls back to the default
-rather than raising at import time, which would take down the whole app over
-one bad line.
-
-Importing this module loads `.env`, so every `app.rag` module gets it by
-importing from here rather than repeating the dotenv dance.
+Importing this file loads .env. If a setting is blank or invalid,
+the default is used instead of crashing the app.
 """
 
 from __future__ import annotations
 
 import os
 
-try:  # optional: lets `.env` work without making dotenv a hard dependency
+try:  # python-dotenv is optional
     from dotenv import load_dotenv
 
     load_dotenv()
-except ImportError:  # pragma: no cover - exercised only in a bare install
+except ImportError:  # pragma: no cover
     pass
 
 

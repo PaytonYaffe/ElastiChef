@@ -1,12 +1,8 @@
-"""Generator tests, in two tiers.
+"""Generator tests.
 
-The offline tier runs everywhere and covers the parts that are ours: the
-interface contract, prompt assembly, and the error paths. It never touches the
-network, so it stays green in CI and on a plane.
-
-The live tier is marked `live` and skipped without an API key. It spends
-free-tier quota -- a few requests per run against a daily cap -- so it is opt-in
-via `pytest -m live` rather than part of the default run.
+Most tests run offline (no internet, no quota used).
+Tests marked `live` call the real Gemini API and need GEMINI_API_KEY.
+Skip them with: pytest -m "not live"
 """
 
 from __future__ import annotations
@@ -35,11 +31,7 @@ requires_key = pytest.mark.skipif(HAS_KEY is False, reason="no Gemini API key se
 
 
 class FakeGenerator(BaseGenerator):
-    """A generator that conforms without calling anything.
-
-    Proves the interface is implementable off-vendor, which is the whole reason
-    `BaseGenerator` exists.
-    """
+    """A fake generator that doesn't call Gemini."""
 
     @property
     def model_name(self) -> str:
@@ -90,7 +82,7 @@ def test_chunks_are_numbered_from_one_so_citations_resolve():
 
 
 def test_no_chunks_is_not_an_error():
-    """An empty retrieval is a normal result, not a crash."""
+    """No passages found is allowed, not an error."""
     prompt = build_prompt("q", [])
 
     assert "no context passages" in prompt
@@ -101,7 +93,7 @@ def test_no_chunks_is_not_an_error():
 
 
 def test_model_is_pinned_not_an_alias():
-    """An alias would be hot-swapped under us on Google's schedule."""
+    """Use an exact model version, not "latest", so it can't change on us."""
     assert "latest" not in DEFAULT_MODEL
     assert DEFAULT_MODEL == "gemini-3.5-flash-lite"
 
@@ -129,7 +121,7 @@ def test_junk_in_the_environment_falls_back_to_the_default(monkeypatch):
 
 
 def test_retries_never_drop_below_one(monkeypatch):
-    """A 0 would skip the call loop and report a rate limit that never happened."""
+    """Even with retries set to 0, Gemini is still called once."""
     monkeypatch.setenv("GEMINI_MAX_RETRIES", "0")
 
     assert GeminiGenerator().max_retries == 1
@@ -149,7 +141,7 @@ def test_missing_api_key_names_the_variable_to_set(monkeypatch):
 
 
 def test_empty_question_fails_before_spending_quota(monkeypatch):
-    """Caught locally: a blank question would burn a request to say nothing."""
+    """An empty question is rejected before calling Gemini (saves quota)."""
     monkeypatch.setenv("GEMINI_API_KEY", "irrelevant-never-used")
 
     with pytest.raises(GenerationError) as exc_info:
@@ -217,7 +209,7 @@ def test_answers_a_question_from_the_passages():
 @pytest.mark.live
 @requires_key
 def test_declines_when_the_passages_do_not_cover_the_question():
-    """The failure that matters in RAG is confident invention, not silence."""
+    """Gemini must say it doesn't know instead of making up an answer."""
     answer = GeminiGenerator().generate(
         "what is the capital of France?", CHUNKS
     ).lower()

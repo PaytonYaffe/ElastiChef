@@ -1,11 +1,11 @@
 """The RAG pipeline: embed -> retrieve -> generate.
 
-Two of the three stages exist. `retriever.py` (pgvector similarity search) is
-the missing middle: until it lands, `generate` takes chunks directly, so it can
-be exercised with hand-written passages.
+  * embedder.py  - turns text into vectors
+  * retriever.py - finds passages (recipes + USDA nutrition)
+  * generator.py - Gemini writes the answer from those passages
+  * pipeline.py  - `answer()` runs all three
 
-Both stages sit behind their own small interfaces -- `BaseEmbedder` and
-`BaseGenerator` -- so neither pins the project to a vendor.
+indexer.py is run on its own (`python -m app.rag.indexer`), so it isn't imported here.
 """
 
 from .embedder import (
@@ -31,11 +31,21 @@ from .generator import (
     get_generator,
     reset_generator,
 )
+from .retriever import (
+    BaseRetriever,
+    CompositeRetriever,
+    PgVectorRecipeRetriever,
+    RetrievalError,
+    RetrievedChunk,
+    UsdaNutritionRetriever,
+    get_retriever,
+    recipe_to_passage,
+    reset_retriever,
+)
+from .pipeline import Answer, answer
 
-# `DEFAULT_MODEL` is the embedder's. The generator's is `generator.DEFAULT_MODEL`
-# -- both are re-exported under their own module, not flattened, because two
-# constants with the same name and different meanings is how the wrong one gets
-# imported.
+# Note: DEFAULT_MODEL here is the embedder's model.
+# The generator's model is generator.DEFAULT_MODEL.
 
 __all__ = [
     # embed
@@ -48,6 +58,16 @@ __all__ = [
     "SentenceTransformerEmbedder",
     "get_embedder",
     "reset_embedder",
+    # retrieve
+    "BaseRetriever",
+    "CompositeRetriever",
+    "PgVectorRecipeRetriever",
+    "RetrievalError",
+    "RetrievedChunk",
+    "UsdaNutritionRetriever",
+    "get_retriever",
+    "recipe_to_passage",
+    "reset_retriever",
     # generate
     "DEFAULT_MAX_OUTPUT_TOKENS",
     "DEFAULT_TEMPERATURE",
@@ -59,4 +79,7 @@ __all__ = [
     "build_prompt",
     "get_generator",
     "reset_generator",
+    # end to end
+    "Answer",
+    "answer",
 ]
