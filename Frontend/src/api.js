@@ -29,3 +29,8 @@ export function askQuestion(question) {
     body: JSON.stringify({ question }),
   })
 }
+
+// GET /api/recipes/<id> -> { id, title, ingredients, directions, link }
+export function getRecipe(id) {
+  return request(`/api/recipes/${encodeURIComponent(id)}`)
+}
