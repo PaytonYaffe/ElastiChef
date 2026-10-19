@@ -118,6 +118,7 @@ Lists the recipes the caller can see (shared ones, plus their own), newest first
 | `page` | 1 | A page past the end returns an empty list, not an error |
 | `per_page` | 20 | Capped at 100 |
 | `q` | — | Case-insensitive substring match on title or ingredients |
+| `mine` | `false` | `true` lists only the caller's own recipes (`401` when logged out) |
 
 ```json
 {"recipes": [/* recipe objects */], "page": 1, "per_page": 20, "total": 57, "pages": 3}
@@ -156,6 +157,168 @@ recipe, `404` for a missing recipe or someone else's.
 
 > **Known gap:** editing a recipe doesn't recompute its embedding or ingredient
 > metadata, so `/api/ask` and ingredient search use the old text until it's re-indexed.
+
+## Recipe book
+
+Each user's saved recipes, organised into folders. **Every recipe book route
+needs login** and only sees the logged-in user's book; someone else's folder
+answers `404`, like a missing one.
+
+A saved recipe is either **unfiled** or in **one or more folders**, never both:
+
+- Saving a recipe into a folder while it's unfiled moves it into that folder.
+- Taking a recipe out of its last folder leaves it saved, unfiled.
+- Deleting a folder deletes its subfolders too. Recipes that were only in those
+  folders stay saved, unfiled.
+- To move a recipe between folders, save it into the new folder, then remove it
+  from the old one (in that order, or it passes through unfiled).
+
+### Folder object
+
+```json
+{"id": 3, "name": "Cakes", "parent_id": 1, "created_at": "2026-10-19T18:00:00"}
+```
+
+`parent_id` is `null` for a top-level folder. Folders form a tree; the API
+returns them flat, and the frontend builds the tree from `parent_id`.
+
+### Saved recipe object
+
+A [recipe object](#recipe-object) plus:
+
+```json
+{"folder_ids": [1, 3], "saved_at": "2026-10-19T18:00:00"}
+```
+
+`folder_ids` is empty for an unfiled recipe. `saved_at` is when it was first saved.
+
+### `GET /api/recipe-book/folders`
+
+```json
+{"folders": [/* folder objects, sorted by name */]}
+```
+
+### `POST /api/recipe-book/folders`
+
+```json
+{"name": "Cakes", "parent_id": 1}
+```
+
+`name` is 1–512 characters (trimmed); `parent_id` is optional (top level).
+`201` with the folder. `404` if the parent isn't one of your folders, `409` if
+a folder with that name is already in the same place.
+
+### `PATCH /api/recipe-book/folders/<id>`
+
+Renames and/or moves a folder; send `name`, `parent_id`, or both
+(`"parent_id": null` moves it to the top level). `200` with the folder. `400`
+for moving a folder inside itself or one of its own subfolders, `409` for a
+name clash.
+
+### `DELETE /api/recipe-book/folders/<id>`
+
+`204`. Deletes subfolders too; see above for what happens to their recipes.
+
+### `GET /api/recipe-book`
+
+Lists saved recipes, most recently saved first.
+
+| Query parameter | Notes |
+|-----------------|-------|
+| `folder_id` | Only recipes directly in this folder (not its subfolders). `none` lists unfiled recipes. Omit for the whole book. |
+
+```json
+{"recipes": [/* saved recipe objects */]}
+```
+
+Not paginated: a recipe book is expected to stay small.
+
+### `POST /api/recipe-book`
+
+Saves a recipe, optionally into a folder.
+
+```json
+{"recipe_id": 42, "folder_id": 3}
+```
+
+`201` with the saved recipe, or `200` if it was already there (saving with no
+`folder_id` when the recipe is already in a folder is also a no-op `200`).
+`404` for a recipe you can't see (missing, or someone else's private one) or a
+folder that isn't yours.
+
+### `DELETE /api/recipe-book/<recipe_id>`
+
+Unsaves the recipe: removes it from every folder. `204`, or `404` if it isn't saved.
+
+### `DELETE /api/recipe-book/<recipe_id>/folders/<folder_id>`
+
+Takes the recipe out of one folder. `204`, or `404` if it isn't in that folder.
+
+## Goals
+
+Daily targets such as calories or protein. **Every goal route needs login** and
+only sees the logged-in user's goals; someone else's goal answers `404`.
+
+### Goal object
+
+```json
+{"name": "calories", "value": 2000, "progress": 850, "date": "2026-10-19"}
+```
+
+`value` is the daily target. `progress` is the amount logged so far on `date`,
+the current day in the server's `GOAL_TIMEZONE`.
+
+### Midnight reset
+
+Progress starts over at midnight in `GOAL_TIMEZONE` (default `UTC`). No job runs
+at midnight: each goal remembers which day its progress belongs to, so on a new
+day it reads as `0`, and the first log of the day starts from `0`. The target
+(`value`) never resets. Old days' progress isn't kept.
+
+### `GET /api/goals`
+
+```json
+{"goals": [/* goal objects, sorted by name */], "date": "2026-10-19"}
+```
+
+### `PUT /api/goals/<name>`
+
+Creates the goal or changes its target; progress is kept. `<name>` is 1–512
+characters. `201` when created, `200` when updated.
+
+```json
+{"value": 2000}
+```
+
+`value` is a whole number from 1 to 1,000,000.
+
+### `DELETE /api/goals/<name>`
+
+`204`, or `404` if there's no such goal.
+
+### `POST /api/goals/<name>/progress`
+
+Adds to today's progress, e.g. when logging a meal. A negative `amount` undoes
+a mistake; progress never drops below 0 and may go past the target.
+
+```json
+{"amount": 450}
+```
+
+`200` with the goal.
+
+### `PUT /api/goals/<name>/progress`
+
+Sets today's progress outright.
+
+```json
+{"progress": 1200}
+```
+
+### `POST /api/goals/reset`
+
+Sets today's progress to 0 for every goal (the tracker's "Reset day" button).
+Returns the same shape as `GET /api/goals`.
 
 ## Question answering
 

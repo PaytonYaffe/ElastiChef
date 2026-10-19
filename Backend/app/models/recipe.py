@@ -16,6 +16,14 @@ class Recipe(db.Model):
     directions = db.Column(db.Text, nullable=False)
     link = db.Column(db.Text, nullable=True)
 
+    @staticmethod
+    def visible_to(user_id: int | None):
+        """SQL condition for the recipes a user may see: shared ones (no owner),
+        plus their own. Pass None for someone who isn't logged in."""
+        if user_id is None:
+            return Recipe.owner_id.is_(None)
+        return db.or_(Recipe.owner_id.is_(None), Recipe.owner_id == user_id)
+
     def to_dict(self) -> dict:
         return {
             "id": self.id,

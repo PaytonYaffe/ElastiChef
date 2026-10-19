@@ -1,0 +1,661 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="schema" name="Database schema">
+    <mxGraphModel dx="2054" dy="1103" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1150" pageHeight="1000" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="recipes" parent="1" style="shape=table;startSize=34;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;html=1;whiteSpace=wrap;fillColor=#B1DDF0;strokeColor=#BAC8D3;fontSize=14;rounded=0;labelBackgroundColor=none;fontColor=#182E3E;" value="recipes" vertex="1">
+          <mxGeometry height="214" width="430" x="40" y="46" as="geometry" />
+        </mxCell>
+        <mxCell id="recipes.id" parent="recipes" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="34" as="geometry" />
+        </mxCell>
+        <mxCell id="recipes.id.k" parent="recipes.id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=1;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="PK" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipes.id.n" parent="recipes.id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=5;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="id" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipes.id.t" parent="recipes.id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="INTEGER NOT NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipes.owner_id" parent="recipes" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="64" as="geometry" />
+        </mxCell>
+        <mxCell id="recipes.owner_id.k" parent="recipes.owner_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=1;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="FK" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipes.owner_id.n" parent="recipes.owner_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="owner_id" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipes.owner_id.t" parent="recipes.owner_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="INTEGER NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipes.title" parent="recipes" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="94" as="geometry" />
+        </mxCell>
+        <mxCell id="recipes.title.k" parent="recipes.title" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipes.title.n" parent="recipes.title" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="title" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipes.title.t" parent="recipes.title" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="VARCHAR(512) NOT NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipes.ingredients" parent="recipes" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="124" as="geometry" />
+        </mxCell>
+        <mxCell id="recipes.ingredients.k" parent="recipes.ingredients" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipes.ingredients.n" parent="recipes.ingredients" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="ingredients" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipes.ingredients.t" parent="recipes.ingredients" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="TEXT NOT NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipes.directions" parent="recipes" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="154" as="geometry" />
+        </mxCell>
+        <mxCell id="recipes.directions.k" parent="recipes.directions" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipes.directions.n" parent="recipes.directions" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="directions" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipes.directions.t" parent="recipes.directions" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="TEXT NOT NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipes.link" parent="recipes" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="184" as="geometry" />
+        </mxCell>
+        <mxCell id="recipes.link.k" parent="recipes.link" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipes.link.n" parent="recipes.link" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="link" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipes.link.t" parent="recipes.link" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="TEXT NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="users" parent="1" style="shape=table;startSize=34;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;html=1;whiteSpace=wrap;fillColor=#B1DDF0;strokeColor=#BAC8D3;fontSize=14;rounded=0;labelBackgroundColor=none;fontColor=#182E3E;" value="users" vertex="1">
+          <mxGeometry height="184" width="430" x="40" y="330" as="geometry" />
+        </mxCell>
+        <mxCell id="users.id" parent="users" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="34" as="geometry" />
+        </mxCell>
+        <mxCell id="users.id.k" parent="users.id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=1;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="PK" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="users.id.n" parent="users.id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=5;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="id" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="users.id.t" parent="users.id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="INTEGER NOT NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="users.username" parent="users" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="64" as="geometry" />
+        </mxCell>
+        <mxCell id="users.username.k" parent="users.username" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=1;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="UQ" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="users.username.n" parent="users.username" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="username" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="users.username.t" parent="users.username" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="VARCHAR(80) NOT NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="users.email" parent="users" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="94" as="geometry" />
+        </mxCell>
+        <mxCell id="users.email.k" parent="users.email" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=1;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="UQ" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="users.email.n" parent="users.email" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="email" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="users.email.t" parent="users.email" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="VARCHAR(120) NOT NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="users.password_hash" parent="users" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="124" as="geometry" />
+        </mxCell>
+        <mxCell id="users.password_hash.k" parent="users.password_hash" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="users.password_hash.n" parent="users.password_hash" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="password_hash" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="users.password_hash.t" parent="users.password_hash" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="VARCHAR(255) NOT NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="users.created_at" parent="users" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="154" as="geometry" />
+        </mxCell>
+        <mxCell id="users.created_at.k" parent="users.created_at" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="users.created_at.n" parent="users.created_at" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="created_at" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="users.created_at.t" parent="users.created_at" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="TIMESTAMP NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="user_goals" parent="1" style="shape=table;startSize=34;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;html=1;whiteSpace=wrap;fillColor=#B1DDF0;strokeColor=#BAC8D3;fontSize=14;rounded=0;labelBackgroundColor=none;fontColor=#182E3E;" value="user_goals" vertex="1">
+          <mxGeometry height="184" width="430" x="40" y="610" as="geometry" />
+        </mxCell>
+        <mxCell id="user_goals.user_id" parent="user_goals" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="34" as="geometry" />
+        </mxCell>
+        <mxCell id="user_goals.user_id.k" parent="user_goals.user_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=1;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="PK, FK" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="user_goals.user_id.n" parent="user_goals.user_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=5;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="user_id" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="user_goals.user_id.t" parent="user_goals.user_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="INTEGER NOT NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="user_goals.goal_name" parent="user_goals" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="64" as="geometry" />
+        </mxCell>
+        <mxCell id="user_goals.goal_name.k" parent="user_goals.goal_name" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=1;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="PK" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="user_goals.goal_name.n" parent="user_goals.goal_name" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=5;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="goal_name" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="user_goals.goal_name.t" parent="user_goals.goal_name" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="VARCHAR(512) NOT NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="user_goals.goal_value" parent="user_goals" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="94" as="geometry" />
+        </mxCell>
+        <mxCell id="user_goals.goal_value.k" parent="user_goals.goal_value" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="user_goals.goal_value.n" parent="user_goals.goal_value" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="goal_value" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="user_goals.goal_value.t" parent="user_goals.goal_value" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="INTEGER NOT NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="user_goals.goal_progress" parent="user_goals" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="124" as="geometry" />
+        </mxCell>
+        <mxCell id="user_goals.goal_progress.k" parent="user_goals.goal_progress" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="user_goals.goal_progress.n" parent="user_goals.goal_progress" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="goal_progress" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="user_goals.goal_progress.t" parent="user_goals.goal_progress" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="INTEGER NOT NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="user_goals.progress_date" parent="user_goals" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="154" as="geometry" />
+        </mxCell>
+        <mxCell id="user_goals.progress_date.k" parent="user_goals.progress_date" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="user_goals.progress_date.n" parent="user_goals.progress_date" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="progress_date" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="user_goals.progress_date.t" parent="user_goals.progress_date" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="DATE NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_metadata" parent="1" style="shape=table;startSize=34;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;html=1;whiteSpace=wrap;fillColor=#B1DDF0;strokeColor=#BAC8D3;fontSize=14;rounded=0;labelBackgroundColor=none;fontColor=#182E3E;" value="recipe_metadata" vertex="1">
+          <mxGeometry height="94" width="430" x="630" y="46" as="geometry" />
+        </mxCell>
+        <mxCell id="recipe_metadata.recipe_id" parent="recipe_metadata" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="34" as="geometry" />
+        </mxCell>
+        <mxCell id="recipe_metadata.recipe_id.k" parent="recipe_metadata.recipe_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=1;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="PK, FK" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_metadata.recipe_id.n" parent="recipe_metadata.recipe_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=5;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="recipe_id" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_metadata.recipe_id.t" parent="recipe_metadata.recipe_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="INTEGER NOT NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_metadata.canonical_ingredients" parent="recipe_metadata" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="64" as="geometry" />
+        </mxCell>
+        <mxCell id="recipe_metadata.canonical_ingredients.k" parent="recipe_metadata.canonical_ingredients" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_metadata.canonical_ingredients.n" parent="recipe_metadata.canonical_ingredients" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="canonical_ingredients" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_metadata.canonical_ingredients.t" parent="recipe_metadata.canonical_ingredients" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="TEXT[] NOT NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_embeddings" parent="1" style="shape=table;startSize=34;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;html=1;whiteSpace=wrap;fillColor=#B1DDF0;strokeColor=#BAC8D3;fontSize=14;rounded=0;labelBackgroundColor=none;fontColor=#182E3E;" value="recipe_embeddings" vertex="1">
+          <mxGeometry height="94" width="430" x="630" y="266" as="geometry" />
+        </mxCell>
+        <mxCell id="recipe_embeddings.recipe_id" parent="recipe_embeddings" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="34" as="geometry" />
+        </mxCell>
+        <mxCell id="recipe_embeddings.recipe_id.k" parent="recipe_embeddings.recipe_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=1;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="PK, FK" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_embeddings.recipe_id.n" parent="recipe_embeddings.recipe_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=5;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="recipe_id" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_embeddings.recipe_id.t" parent="recipe_embeddings.recipe_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="INTEGER NOT NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_embeddings.embedding" parent="recipe_embeddings" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="64" as="geometry" />
+        </mxCell>
+        <mxCell id="recipe_embeddings.embedding.k" parent="recipe_embeddings.embedding" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_embeddings.embedding.n" parent="recipe_embeddings.embedding" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="embedding" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_embeddings.embedding.t" parent="recipe_embeddings.embedding" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="VECTOR(384) NOT NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_books" parent="1" style="shape=table;startSize=34;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;html=1;whiteSpace=wrap;fillColor=#B1DDF0;strokeColor=#BAC8D3;fontSize=14;rounded=0;labelBackgroundColor=none;fontColor=#182E3E;" value="recipe_books" vertex="1">
+          <mxGeometry height="184" width="430" x="630" y="486" as="geometry" />
+        </mxCell>
+        <mxCell id="recipe_books.id" parent="recipe_books" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="34" as="geometry" />
+        </mxCell>
+        <mxCell id="recipe_books.id.k" parent="recipe_books.id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=1;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="PK" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_books.id.n" parent="recipe_books.id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=5;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="id" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_books.id.t" parent="recipe_books.id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="INTEGER NOT NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_books.user_id" parent="recipe_books" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="64" as="geometry" />
+        </mxCell>
+        <mxCell id="recipe_books.user_id.k" parent="recipe_books.user_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=1;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="FK" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_books.user_id.n" parent="recipe_books.user_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="user_id" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_books.user_id.t" parent="recipe_books.user_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="INTEGER NOT NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_books.recipe_id" parent="recipe_books" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="94" as="geometry" />
+        </mxCell>
+        <mxCell id="recipe_books.recipe_id.k" parent="recipe_books.recipe_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=1;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="FK" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_books.recipe_id.n" parent="recipe_books.recipe_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="recipe_id" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_books.recipe_id.t" parent="recipe_books.recipe_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="INTEGER NOT NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_books.folder_id" parent="recipe_books" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="124" as="geometry" />
+        </mxCell>
+        <mxCell id="recipe_books.folder_id.k" parent="recipe_books.folder_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=1;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="FK" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_books.folder_id.n" parent="recipe_books.folder_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="folder_id" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_books.folder_id.t" parent="recipe_books.folder_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="INTEGER NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_books.added_at" parent="recipe_books" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="154" as="geometry" />
+        </mxCell>
+        <mxCell id="recipe_books.added_at.k" parent="recipe_books.added_at" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_books.added_at.n" parent="recipe_books.added_at" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="added_at" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_books.added_at.t" parent="recipe_books.added_at" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="TIMESTAMP NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_book_folders" parent="1" style="shape=table;startSize=34;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;html=1;whiteSpace=wrap;fillColor=#B1DDF0;strokeColor=#BAC8D3;fontSize=14;rounded=0;labelBackgroundColor=none;fontColor=#182E3E;" value="recipe_book_folders" vertex="1">
+          <mxGeometry height="184" width="430" x="630" y="776" as="geometry" />
+        </mxCell>
+        <mxCell id="recipe_book_folders.id" parent="recipe_book_folders" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="34" as="geometry" />
+        </mxCell>
+        <mxCell id="recipe_book_folders.id.k" parent="recipe_book_folders.id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=1;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="PK" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_book_folders.id.n" parent="recipe_book_folders.id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=5;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="id" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_book_folders.id.t" parent="recipe_book_folders.id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="INTEGER NOT NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_book_folders.user_id" parent="recipe_book_folders" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="64" as="geometry" />
+        </mxCell>
+        <mxCell id="recipe_book_folders.user_id.k" parent="recipe_book_folders.user_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=1;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="FK" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_book_folders.user_id.n" parent="recipe_book_folders.user_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="user_id" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_book_folders.user_id.t" parent="recipe_book_folders.user_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="INTEGER NOT NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_book_folders.name" parent="recipe_book_folders" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="94" as="geometry" />
+        </mxCell>
+        <mxCell id="recipe_book_folders.name.k" parent="recipe_book_folders.name" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_book_folders.name.n" parent="recipe_book_folders.name" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="name" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_book_folders.name.t" parent="recipe_book_folders.name" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="VARCHAR(512) NOT NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_book_folders.parent_id" parent="recipe_book_folders" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="124" as="geometry" />
+        </mxCell>
+        <mxCell id="recipe_book_folders.parent_id.k" parent="recipe_book_folders.parent_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=1;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="FK" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_book_folders.parent_id.n" parent="recipe_book_folders.parent_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="parent_id" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_book_folders.parent_id.t" parent="recipe_book_folders.parent_id" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="INTEGER NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_book_folders.created_at" parent="recipe_book_folders" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;html=1;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="430" y="154" as="geometry" />
+        </mxCell>
+        <mxCell id="recipe_book_folders.created_at.k" parent="recipe_book_folders.created_at" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=1;align=center;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="" vertex="1">
+          <mxGeometry height="30" width="60" as="geometry">
+            <mxRectangle height="30" width="60" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_book_folders.created_at.n" parent="recipe_book_folders.created_at" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=0;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="created_at" vertex="1">
+          <mxGeometry height="30" width="170" x="60" as="geometry">
+            <mxRectangle height="30" width="170" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recipe_book_folders.created_at.t" parent="recipe_book_folders.created_at" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontStyle=2;fontSize=12;rounded=0;labelBackgroundColor=none;strokeColor=#BAC8D3;fontColor=#182E3E;" value="TIMESTAMP NULL" vertex="1">
+          <mxGeometry height="30" width="200" x="230" as="geometry">
+            <mxRectangle height="30" width="200" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk0" edge="1" parent="1" source="recipes.owner_id" style="edgeStyle=orthogonalEdgeStyle;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontSize=12;html=1;endFill=0;startFill=0;startArrow=ERzeroToMany;endArrow=ERzeroToOne;rounded=0;strokeWidth=1.5;labelBackgroundColor=none;strokeColor=#EEEEEE;fontColor=default;" target="users.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="20" y="125" />
+              <mxPoint x="20" y="379" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk1" edge="1" parent="1" source="user_goals.user_id" style="edgeStyle=orthogonalEdgeStyle;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontSize=12;html=1;endFill=0;startFill=0;startArrow=ERzeroToMany;endArrow=ERmandOne;rounded=0;strokeWidth=1.5;labelBackgroundColor=none;strokeColor=#EEEEEE;fontColor=default;" target="users.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="10" y="659" />
+              <mxPoint x="10" y="379" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk2" edge="1" parent="1" source="recipe_metadata.recipe_id" style="edgeStyle=orthogonalEdgeStyle;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;fontSize=12;html=1;endFill=0;startFill=0;startArrow=ERzeroToOne;endArrow=ERmandOne;rounded=0;strokeWidth=1.5;labelBackgroundColor=none;strokeColor=#EEEEEE;fontColor=default;" target="recipes.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="570" y="95" />
+              <mxPoint x="570" y="95" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk3" edge="1" parent="1" source="recipe_embeddings.recipe_id" style="edgeStyle=orthogonalEdgeStyle;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;fontSize=12;html=1;endFill=0;startFill=0;startArrow=ERzeroToOne;endArrow=ERmandOne;rounded=0;strokeWidth=1.5;labelBackgroundColor=none;strokeColor=#EEEEEE;fontColor=default;" target="recipes.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="570" y="315" />
+              <mxPoint x="570" y="95" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk4" edge="1" parent="1" source="recipe_books.recipe_id" style="edgeStyle=orthogonalEdgeStyle;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;fontSize=12;html=1;endFill=0;startFill=0;startArrow=ERzeroToMany;endArrow=ERmandOne;rounded=0;strokeWidth=1.5;labelBackgroundColor=none;strokeColor=#EEEEEE;fontColor=default;" target="recipes.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="555" y="595" />
+              <mxPoint x="555" y="95" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk5" edge="1" parent="1" source="recipe_books.user_id" style="edgeStyle=orthogonalEdgeStyle;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;fontSize=12;html=1;endFill=0;startFill=0;startArrow=ERzeroToMany;endArrow=ERmandOne;rounded=0;strokeWidth=1.5;labelBackgroundColor=none;strokeColor=#EEEEEE;fontColor=default;" target="users.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="520" y="565" />
+              <mxPoint x="520" y="379" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk6" edge="1" parent="1" source="recipe_book_folders.user_id" style="edgeStyle=orthogonalEdgeStyle;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;fontSize=12;html=1;endFill=0;startFill=0;startArrow=ERzeroToMany;endArrow=ERmandOne;rounded=0;strokeWidth=1.5;labelBackgroundColor=none;strokeColor=#EEEEEE;fontColor=default;" target="users.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="535" y="855" />
+              <mxPoint x="535" y="379" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk7" edge="1" parent="1" source="recipe_books.folder_id" style="edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;fontSize=12;html=1;endFill=0;startFill=0;startArrow=ERzeroToMany;endArrow=ERzeroToOne;rounded=0;strokeWidth=1.5;labelBackgroundColor=none;strokeColor=#EEEEEE;fontColor=default;" target="recipe_book_folders.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1100" y="625" />
+              <mxPoint x="1100" y="825" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk8" edge="1" parent="1" source="recipe_book_folders.parent_id" style="edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;fontSize=12;html=1;endFill=0;startFill=0;startArrow=ERzeroToMany;endArrow=ERzeroToOne;rounded=0;strokeWidth=1.5;labelBackgroundColor=none;strokeColor=#EEEEEE;fontColor=default;" target="recipe_book_folders.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1085" y="915" />
+              <mxPoint x="1085" y="825" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="note0" parent="1" style="shape=note;size=12;whiteSpace=wrap;html=1;fillColor=#B1DDF0;strokeColor=#BAC8D3;fontSize=11;align=left;spacingLeft=6;rounded=0;labelBackgroundColor=none;fontColor=#182E3E;" value="GIN index on canonical_ingredients&lt;br&gt;for @&gt; / &amp;&amp; array queries" vertex="1">
+          <mxGeometry height="46" width="430" x="630" y="160" as="geometry" />
+        </mxCell>
+        <mxCell id="note1" parent="1" style="shape=note;size=12;whiteSpace=wrap;html=1;fillColor=#B1DDF0;strokeColor=#BAC8D3;fontSize=11;align=left;spacingLeft=6;rounded=0;labelBackgroundColor=none;fontColor=#182E3E;" value="HNSW index on embedding&lt;br&gt;(vector_cosine_ops, &lt;=&gt; cosine distance)" vertex="1">
+          <mxGeometry height="46" width="430" x="630" y="380" as="geometry" />
+        </mxCell>
+        <mxCell id="note2" parent="1" style="shape=note;size=12;whiteSpace=wrap;html=1;fillColor=#B1DDF0;strokeColor=#BAC8D3;fontSize=11;align=left;spacingLeft=6;rounded=0;labelBackgroundColor=none;fontColor=#182E3E;" value="UNIQUE NULLS NOT DISTINCT (user_id, recipe_id, folder_id)&lt;br&gt;one row per folder a recipe is saved in; folder_id NULL = unfiled" vertex="1">
+          <mxGeometry height="46" width="430" x="630" y="690" as="geometry" />
+        </mxCell>
+        <mxCell id="note3" parent="1" style="shape=note;size=12;whiteSpace=wrap;html=1;fillColor=#B1DDF0;strokeColor=#BAC8D3;fontSize=11;align=left;spacingLeft=6;rounded=0;labelBackgroundColor=none;fontColor=#182E3E;" value="UNIQUE NULLS NOT DISTINCT (user_id, parent_id, name)&lt;br&gt;parent_id NULL = top-level folder" vertex="1">
+          <mxGeometry height="46" width="430" x="630" y="980" as="geometry" />
+        </mxCell>
+        <mxCell id="note4" parent="1" style="shape=note;size=12;whiteSpace=wrap;html=1;fillColor=#B1DDF0;strokeColor=#BAC8D3;fontSize=11;align=left;spacingLeft=6;rounded=0;labelBackgroundColor=none;fontColor=#182E3E;" value="progress counts toward progress_date only;&lt;br&gt;any other day reads as 0 (resets at midnight in GOAL_TIMEZONE)&lt;br&gt;CHECK goal_value &gt; 0, goal_progress &gt;= 0" vertex="1">
+          <mxGeometry height="62" width="430" x="40" y="814" as="geometry" />
+        </mxCell>
+        <mxCell id="note5" parent="1" style="shape=note;size=12;whiteSpace=wrap;html=1;fillColor=#B1DDF0;strokeColor=#BAC8D3;fontSize=11;align=left;spacingLeft=6;rounded=0;labelBackgroundColor=none;fontColor=#182E3E;" value="Every foreign key is ON DELETE CASCADE" vertex="1">
+          <mxGeometry height="30" width="430" x="40" y="940" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

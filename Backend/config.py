@@ -14,3 +14,6 @@ class Config:
     # and Secure (set it once we serve HTTPS) keeps it off plain HTTP.
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "false").lower() == "true"
+
+    # Goal progress starts over at midnight in this timezone (an IANA name).
+    GOAL_TIMEZONE = os.environ.get("GOAL_TIMEZONE", "UTC")

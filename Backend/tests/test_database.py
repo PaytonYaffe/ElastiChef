@@ -8,6 +8,7 @@ See conftest.py for how the test database is built.
 from __future__ import annotations
 
 import time
+from datetime import date, timedelta
 
 import pytest
 from alembic.autogenerate import compare_metadata
@@ -17,7 +18,7 @@ from sqlalchemy.exc import DataError, IntegrityError, StatementError
 
 from app.extensions import db
 from app.models.recipe import Recipe, RecipeEmbedding, RecipeMetadata
-from app.models.user import RecipeBook, User
+from app.models.user import RecipeBook, RecipeBookFolder, User, UserGoal
 
 pytestmark = pytest.mark.db
 
@@ -59,15 +60,16 @@ def test_models_match_migrations(session):
     assert compare_metadata(context, db.metadata) == []
 
 
-def test_every_reference_to_recipes_and_users_cascades():
-    """Every foreign key to recipes or users must be ON DELETE CASCADE, or deleting
-    one fails while rows still point at it. Use `recipe_fk()` / `user_fk()`.
+def test_every_reference_to_recipes_users_and_folders_cascades():
+    """Every foreign key to recipes, users or folders must be ON DELETE CASCADE, or
+    deleting one fails while rows still point at it. Use the helpers in
+    app/models/foreign_keys.py.
     Reads the models only, so it runs without the database."""
     missing = [
         f"{fk.parent.table.name}.{fk.parent.name} -> {fk.column.table.name}"
         for table in db.metadata.tables.values()
         for fk in table.foreign_keys
-        if fk.column.table.name in ("recipes", "users") and fk.ondelete != "CASCADE"
+        if fk.column.table.name in ("recipes", "users", "recipe_book_folders") and fk.ondelete != "CASCADE"
     ]
     assert missing == []
 
@@ -293,3 +295,143 @@ def test_deleting_user_deletes_recipes_they_own(session):
 
     assert session.scalars(select(Recipe.id)).all() == [shared.id]
     assert session.scalars(select(RecipeEmbedding.recipe_id)).all() == [shared.id]
+
+
+# --- recipe book folders ---
+
+def add_folder(session, user: User, name: str, parent: RecipeBookFolder | None = None) -> RecipeBookFolder:
+    folder = RecipeBookFolder(user_id=user.id, name=name, parent_id=parent.id if parent else None)
+    session.add(folder)
+    session.flush()
+    return folder
+
+
+def test_recipe_can_be_saved_in_several_folders(session):
+    user = add_user(session, "cook")
+    recipe = add_recipe(session, "Soup", one_hot(0), ["onion"])
+    winter, quick = add_folder(session, user, "Winter"), add_folder(session, user, "Quick")
+    session.add_all([RecipeBook(user_id=user.id, recipe_id=recipe.id, folder_id=winter.id),
+                     RecipeBook(user_id=user.id, recipe_id=recipe.id, folder_id=quick.id),
+                     RecipeBook(user_id=user.id, recipe_id=recipe.id)])  # and unfiled
+    session.flush()
+    assert count(session, RecipeBook) == 3
+
+
+def test_recipe_cannot_be_saved_twice_in_one_folder(session):
+    user = add_user(session, "cook")
+    recipe = add_recipe(session, "Soup", one_hot(0), ["onion"])
+    folder = add_folder(session, user, "Winter")
+    session.add(RecipeBook(user_id=user.id, recipe_id=recipe.id, folder_id=folder.id))
+    session.flush()
+    session.add(RecipeBook(user_id=user.id, recipe_id=recipe.id, folder_id=folder.id))
+    with pytest.raises(IntegrityError):
+        session.flush()
+
+
+def test_recipe_book_rejects_missing_folder(session):
+    user = add_user(session, "cook")
+    recipe = add_recipe(session, "Soup", one_hot(0), ["onion"])
+    session.add(RecipeBook(user_id=user.id, recipe_id=recipe.id, folder_id=999))
+    with pytest.raises(IntegrityError):
+        session.flush()
+
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_sibling_folder_names_are_unique(session, nested):
+    user = add_user(session, "cook")
+    parent = add_folder(session, user, "Desserts") if nested else None
+    add_folder(session, user, "Cakes", parent)
+    session.add(RecipeBookFolder(user_id=user.id, name="Cakes", parent_id=parent.id if parent else None))
+    with pytest.raises(IntegrityError):
+        session.flush()
+
+
+def test_same_folder_name_allowed_in_other_places(session):
+    cook, other = add_user(session, "cook"), add_user(session, "other")
+    desserts = add_folder(session, cook, "Desserts")
+    add_folder(session, cook, "Cakes")
+    add_folder(session, cook, "Cakes", desserts)  # different parent
+    add_folder(session, other, "Cakes")           # different user
+    assert count(session, RecipeBookFolder) == 4
+
+
+def test_deleting_folder_deletes_subfolders_and_their_entries(session):
+    user = add_user(session, "cook")
+    recipe = add_recipe(session, "Cake", one_hot(0), ["flour"])
+    desserts = add_folder(session, user, "Desserts")
+    cakes = add_folder(session, user, "Cakes", desserts)
+    quick = add_folder(session, user, "Quick")
+    session.add_all([RecipeBook(user_id=user.id, recipe_id=recipe.id, folder_id=cakes.id),
+                     RecipeBook(user_id=user.id, recipe_id=recipe.id, folder_id=quick.id)])
+    session.flush()
+
+    session.execute(RecipeBookFolder.__table__.delete().where(RecipeBookFolder.id == desserts.id))
+    session.expire_all()
+
+    assert session.scalars(select(RecipeBookFolder.id)).all() == [quick.id]
+    assert session.scalars(select(RecipeBook.folder_id)).all() == [quick.id]
+    assert count(session, Recipe) == 1
+
+
+def test_deleting_user_deletes_their_folders(session):
+    cook, other = add_user(session, "cook"), add_user(session, "other")
+    add_folder(session, cook, "Mine")
+    theirs = add_folder(session, other, "Theirs")
+    session.execute(User.__table__.delete().where(User.id == cook.id))
+    session.expire_all()
+    assert session.scalars(select(RecipeBookFolder.id)).all() == [theirs.id]
+
+
+# --- goals ---
+
+TODAY = date(2026, 10, 19)
+
+
+def test_goal_progress_reads_zero_on_a_later_day():
+    goal = UserGoal(goal_name="calories", goal_value=2000, goal_progress=0)
+    goal.add_progress(500, TODAY)
+    goal.add_progress(300, TODAY)
+    assert goal.progress_on(TODAY) == 800
+    assert goal.progress_on(TODAY + timedelta(days=1)) == 0
+
+
+def test_goal_progress_restarts_from_zero_on_a_new_day():
+    goal = UserGoal(goal_name="calories", goal_value=2000, goal_progress=0)
+    goal.add_progress(500, TODAY)
+    goal.add_progress(200, TODAY + timedelta(days=1))
+    assert goal.progress_on(TODAY + timedelta(days=1)) == 200
+
+
+def test_goal_progress_never_goes_below_zero():
+    goal = UserGoal(goal_name="calories", goal_value=2000, goal_progress=0)
+    goal.add_progress(100, TODAY)
+    goal.add_progress(-500, TODAY)
+    assert goal.progress_on(TODAY) == 0
+
+
+def test_goal_names_are_unique_per_user(session):
+    cook, other = add_user(session, "cook"), add_user(session, "other")
+    session.add_all([UserGoal(user_id=cook.id, goal_name="calories", goal_value=2000),
+                     UserGoal(user_id=other.id, goal_name="calories", goal_value=1800)])
+    session.flush()
+    session.expunge_all()  # otherwise the session itself refuses the duplicate key
+    session.add(UserGoal(user_id=cook.id, goal_name="calories", goal_value=2500))
+    with pytest.raises(IntegrityError):
+        session.flush()
+
+
+@pytest.mark.parametrize("values", [{"goal_value": 0}, {"goal_value": -1}, {"goal_progress": -1}])
+def test_goal_check_constraints(session, values):
+    user = add_user(session, "cook")
+    session.add(UserGoal(user_id=user.id, goal_name="calories", **{"goal_value": 2000, **values}))
+    with pytest.raises(IntegrityError):
+        session.flush()
+
+
+def test_deleting_user_deletes_their_goals(session):
+    user = add_user(session, "cook")
+    session.add(UserGoal(user_id=user.id, goal_name="calories", goal_value=2000))
+    session.flush()
+    session.execute(User.__table__.delete())
+    session.expire_all()
+    assert count(session, UserGoal) == 0

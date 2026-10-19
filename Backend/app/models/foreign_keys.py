@@ -17,3 +17,10 @@ def user_fk(**kwargs):
     """A column referencing users.id. Rows using it are deleted along with their
     user (ON DELETE CASCADE), so use this for every reference to a user."""
     return db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), **kwargs)
+
+
+def folder_fk(**kwargs):
+    """A column referencing recipe_book_folders.id. Rows using it are deleted
+    along with their folder (ON DELETE CASCADE): deleting a folder deletes its
+    subfolders and takes its saved recipes out of it."""
+    return db.Column(db.Integer, db.ForeignKey("recipe_book_folders.id", ondelete="CASCADE"), **kwargs)

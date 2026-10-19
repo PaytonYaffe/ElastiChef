@@ -1,6 +1,6 @@
 """Recipe CRUD.
 
-    GET    /api/recipes             ?page=1&per_page=20&q=garlic  ->  {"recipes": [...], "page", "per_page", "total", "pages"}
+    GET    /api/recipes             ?page=1&per_page=20&q=garlic&mine=true  ->  {"recipes": [...], "page", "per_page", "total", "pages"}
     GET    /api/recipes/<id>        ->  {recipe}
     POST   /api/recipes             {"title", "ingredients", "directions", "link"?}  ->  201 {recipe}   login required
     PUT    /api/recipes/<id>        all three text fields, "link" optional         ->  {recipe}       owner only
@@ -43,17 +43,10 @@ def _current_user_id() -> int | None:
     return current_user.id if current_user.is_authenticated else None
 
 
-def _visible_to(user_id: int | None):
-    """Shared recipes, plus the user's own."""
-    if user_id is None:
-        return Recipe.owner_id.is_(None)
-    return or_(Recipe.owner_id.is_(None), Recipe.owner_id == user_id)
-
-
 def _find(recipe_id: int) -> Recipe | None:
     """The recipe, if the current user may see it."""
     return db.session.scalar(
-        select(Recipe).where(Recipe.id == recipe_id, _visible_to(_current_user_id())))
+        select(Recipe).where(Recipe.id == recipe_id, Recipe.visible_to(_current_user_id())))
 
 
 def _find_owned(recipe_id: int):
@@ -107,8 +100,17 @@ def list_recipes():
     page = request.args.get("page", 1, type=int)
     per_page = request.args.get("per_page", DEFAULT_PER_PAGE, type=int)
     q = request.args.get("q", "").strip()
+    mine = request.args.get("mine", "false").lower()
+    if mine not in ("true", "false"):
+        return jsonify(error="'mine' must be true or false."), 400
 
-    stmt = select(Recipe).where(_visible_to(_current_user_id())).order_by(Recipe.id.desc())
+    if mine == "true":
+        if not current_user.is_authenticated:
+            return jsonify(error="Log in first."), 401
+        stmt = select(Recipe).where(Recipe.owner_id == current_user.id)
+    else:
+        stmt = select(Recipe).where(Recipe.visible_to(_current_user_id()))
+    stmt = stmt.order_by(Recipe.id.desc())
     if q:
         stmt = stmt.where(or_(Recipe.title.ilike(f"%{q}%"), Recipe.ingredients.ilike(f"%{q}%")))
 

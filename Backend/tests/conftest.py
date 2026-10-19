@@ -85,7 +85,8 @@ def session(app):
     yield db.session
     db.session.rollback()
     db.session.execute(text(
-        "TRUNCATE recipe_books, recipe_embeddings, recipe_metadata, recipes, users "
+        "TRUNCATE recipe_books, recipe_book_folders, user_goals, recipe_embeddings, "
+        "recipe_metadata, recipes, users "
         "RESTART IDENTITY CASCADE"))
     db.session.commit()
 

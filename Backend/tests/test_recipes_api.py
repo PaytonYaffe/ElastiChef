@@ -277,3 +277,39 @@ def test_logging_out_hides_own_recipes(cook):
     recipe_id = create(cook)["id"]
     assert cook.post("/api/auth/logout").status_code == 204
     assert get(cook, recipe_id).status_code == 404
+
+
+# --- mine=true ---
+
+def test_mine_lists_only_own_recipes(cook, other, session):
+    add_shared(session)
+    mine = [create(cook, title=f"Mine {i}")["id"] for i in range(2)]
+    create(other, title="Theirs")
+    body = cook.get("/api/recipes?mine=true").get_json()
+    assert [r["id"] for r in body["recipes"]] == mine[::-1]
+    assert body["total"] == 2
+
+
+def test_mine_combines_with_search_and_paging(cook):
+    create(cook, title="Garlic soup")
+    create(cook, title="Garlic bread")
+    create(cook, title="Salad")
+    body = cook.get("/api/recipes?mine=true&q=garlic&per_page=1").get_json()
+    assert body["total"] == 2
+    assert body["pages"] == 2
+
+
+def test_mine_false_is_the_normal_list(cook, session):
+    shared = add_shared(session)
+    own = create(cook)["id"]
+    ids = [r["id"] for r in cook.get("/api/recipes?mine=false").get_json()["recipes"]]
+    assert sorted(ids) == sorted([shared, own])
+
+
+def test_mine_requires_login(client):
+    resp = client.get("/api/recipes?mine=true")
+    assert resp.status_code == 401
+
+
+def test_mine_rejects_other_values(cook):
+    assert cook.get("/api/recipes?mine=yes").status_code == 400
