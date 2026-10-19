@@ -279,3 +279,17 @@ def test_removing_book_entry_keeps_user_and_recipe(session):
     assert count(session, RecipeBook) == 0
     assert count(session, User) == 1
     assert count(session, Recipe) == 1
+
+
+def test_deleting_user_deletes_recipes_they_own(session):
+    owner = add_user(session, "owner")
+    owned = add_recipe(session, "Mine", one_hot(0), ["onion"])
+    shared = add_recipe(session, "Shared", one_hot(1), ["garlic"])
+    owned.owner_id = owner.id
+    session.flush()
+
+    session.execute(User.__table__.delete().where(User.id == owner.id))
+    session.expire_all()
+
+    assert session.scalars(select(Recipe.id)).all() == [shared.id]
+    assert session.scalars(select(RecipeEmbedding.recipe_id)).all() == [shared.id]

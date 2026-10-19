@@ -7,18 +7,24 @@ app context. Nothing here needs to register it.
 
 from flask import Flask
 from config import Config
-from app.extensions import db, migrate, cors
+from app.extensions import db, migrate, cors, login_manager
 
 
 def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
+    if not app.config["SECRET_KEY"]:
+        raise RuntimeError("SECRET_KEY is not set. Add one to .env; see .env.example.")
 
     db.init_app(app)
     migrate.init_app(app, db)
     cors.init_app(app, origins=["http://localhost:5173"])
+    login_manager.init_app(app)
 
     from app.models import user, recipe  # noqa: F401 -- registers models with SQLAlchemy metadata
+
+    from app.routes.auth import bp as auth_bp
+    app.register_blueprint(auth_bp)
 
     from app.routes.health import bp as health_bp
     app.register_blueprint(health_bp)
