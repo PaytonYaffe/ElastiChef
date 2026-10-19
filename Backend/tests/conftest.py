@@ -70,3 +70,10 @@ def session(app):
         "TRUNCATE recipe_books, recipe_embeddings, recipe_metadata, recipes, users "
         "RESTART IDENTITY CASCADE"))
     db.session.commit()
+
+
+@pytest.fixture
+def client(app, session):
+    """Flask's test client, for calling the API without a server. Depends on
+    `session` so rows the endpoints commit are still wiped after each test."""
+    return app.test_client()

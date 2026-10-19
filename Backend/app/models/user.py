@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
 from app.extensions import db
+from app.models.foreign_keys import recipe_fk, user_fk
 
 
 class User(db.Model):
@@ -15,6 +16,7 @@ class User(db.Model):
 class RecipeBook(db.Model):
     __tablename__ = "recipe_books"
 
-    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), primary_key=True)
-    recipe_id = db.Column(db.Integer, db.ForeignKey('recipes.id'), primary_key=True)
+    user_id = user_fk(primary_key=True)
+    recipe_id = recipe_fk(primary_key=True)
+    folder_path = db.Column(db.String(512), nullable=True)
     added_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))  # called per insert

@@ -1,0 +1,19 @@
+"""Foreign key columns shared by the models.
+
+Kept apart from recipe.py and user.py so each can reference the other's table
+without a circular import; the targets are named as strings, not imported.
+"""
+
+from app.extensions import db
+
+
+def recipe_fk(**kwargs):
+    """A column referencing recipes.id. Rows using it are deleted along with their
+    recipe (ON DELETE CASCADE), so use this for every reference to a recipe."""
+    return db.Column(db.Integer, db.ForeignKey("recipes.id", ondelete="CASCADE"), **kwargs)
+
+
+def user_fk(**kwargs):
+    """A column referencing users.id. Rows using it are deleted along with their
+    user (ON DELETE CASCADE), so use this for every reference to a user."""
+    return db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), **kwargs)

@@ -12,11 +12,10 @@ Recipes are a shared catalog with no owner; users save them through
 """
 
 from flask import Blueprint, jsonify, request
-from sqlalchemy import delete, or_, select
+from sqlalchemy import or_, select
 
 from app.extensions import db
-from app.models.recipe import Recipe, RecipeEmbedding, RecipeMetadata
-from app.models.user import RecipeBook
+from app.models.recipe import Recipe
 
 bp = Blueprint("recipes", __name__, url_prefix="/api")
 
@@ -40,6 +39,9 @@ def _validate(body: dict, *, partial: bool) -> tuple[dict, str | None]:
     at least one must be present; without it, all of FIELDS are required.
     `link` is always optional and may be null to clear it.
     """
+    if not isinstance(body, dict):
+        return {}, "Request body must be a JSON object."
+
     fields = {}
     for name in FIELDS:
         if name not in body:
@@ -131,10 +133,7 @@ def delete_recipe(recipe_id: int):
     if recipe is None:
         return _not_found(recipe_id)
 
-    # The foreign keys to recipes.id have no ON DELETE CASCADE, so clear the
-    # dependent rows first or the delete fails.
-    for model in (RecipeEmbedding, RecipeMetadata, RecipeBook):
-        db.session.execute(delete(model).where(model.recipe_id == recipe_id))
+    # Embeddings, metadata and recipe book entries go with it (ON DELETE CASCADE).
     db.session.delete(recipe)
     db.session.commit()
     return "", 204

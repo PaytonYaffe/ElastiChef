@@ -31,6 +31,8 @@ data/
 # --- Model weights, if anyone points the HuggingFace cache at the repo ---
 models/
 .cache/
+# ...but not the app's own SQLAlchemy models
+!/Backend/app/models/
 
 # --- Editors / OS ---
 .vscode/
