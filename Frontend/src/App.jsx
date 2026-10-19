@@ -17,7 +17,7 @@ export default function App() {
       </main>
 
       <footer className="app-footer">
-        <p>Prototype UI — recipe suggestions are placeholders until the RAG backend is connected.</p>
+        <p>Answers come from our recipe collection and USDA nutrition data, written by Gemini.</p>
       </footer>
     </div>
   )

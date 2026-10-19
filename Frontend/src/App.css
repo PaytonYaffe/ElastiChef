@@ -198,3 +198,69 @@ button.secondary:hover {
 .chat-form input {
   flex: 1;
 }
+
+/* Gemini answers contain line breaks; keep them. */
+.chat-msg.assistant p {
+  white-space: pre-wrap;
+}
+
+.chat-msg p.error {
+  background: #fbeaea;
+  color: #8a2b2b;
+}
+
+.chat-msg p.thinking {
+  color: #8a9184;
+  font-style: italic;
+}
+
+.source-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 0;
+  max-width: 85%;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.source-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: #f6f8f4;
+  border: 1px solid #e7ece3;
+  border-radius: 8px;
+  padding: 0.4rem 0.7rem;
+  font-size: 0.82rem;
+}
+
+.source-n {
+  color: #8a9184;
+  font-variant-numeric: tabular-nums;
+}
+
+.source-item a {
+  color: #2f6b3a;
+  overflow-wrap: anywhere;   /* long titles shouldn't widen the card */
+}
+
+.source-tag {
+  margin-left: auto;
+  font-size: 0.7rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: #e7ece3;
+  color: #2f6b3a;
+  white-space: nowrap;
+}
+
+.source-tag.usda {
+  background: #fbefdc;
+  color: #94621f;
+}
+
+button:disabled,
+input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
