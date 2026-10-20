@@ -27,13 +27,15 @@ too; recipes that were only in those folders stay saved, unfiled.
 from datetime import datetime
 
 from flask import Blueprint, jsonify, request
-from flask_login import current_user, login_required
+from flask_login import current_user
 from sqlalchemy import select
+from sqlalchemy.orm import aliased
 from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
 from app.models.recipe import Recipe
 from app.models.user import RecipeBook, RecipeBookFolder
+from app.routes._helpers import is_int, require_login
 
 bp = Blueprint("recipe_book", __name__, url_prefix="/api/recipe-book")
 
@@ -41,14 +43,7 @@ MAX_FOLDER_NAME_CHARS = RecipeBookFolder.name.type.length
 NAME_TAKEN = "There's already a folder with that name there."
 
 
-@bp.before_request
-@login_required
-def _require_login():
-    """Applies @login_required to every route in this blueprint."""
-
-
-def _is_int(value) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool)  # True is an int in Python
+require_login(bp)
 
 
 # --- folders ---
@@ -88,7 +83,7 @@ def _validate_folder(body, *, partial: bool) -> tuple[dict, str | None]:
         return {}, "'name' is required."
     if "parent_id" in body:
         parent_id = body["parent_id"]
-        if parent_id is not None and not _is_int(parent_id):
+        if parent_id is not None and not is_int(parent_id):
             return {}, "'parent_id' must be a folder id or null."
         fields["parent_id"] = parent_id
     if not fields:
@@ -211,8 +206,11 @@ def delete_folder(folder_id: int):
 
 # --- saved recipes ---
 
-def _saved(recipe_ids: list[int] | None = None) -> list[dict]:
-    """The current user's saved recipes, one entry per recipe, newest first."""
+def _saved(rows_matching=None) -> list[dict]:
+    """The current user's saved recipes, one entry per recipe, newest first.
+
+    With `rows_matching` (a condition on RecipeBook rows), only recipes with a
+    saved row that matches; each still lists all of its folders."""
     stmt = (
         select(Recipe, RecipeBook.folder_id, RecipeBook.added_at)
         .join(RecipeBook, RecipeBook.recipe_id == Recipe.id)
@@ -220,8 +218,12 @@ def _saved(recipe_ids: list[int] | None = None) -> list[dict]:
         # showing a recipe the user can't otherwise see.
         .where(RecipeBook.user_id == current_user.id, Recipe.visible_to(current_user.id))
     )
-    if recipe_ids is not None:
-        stmt = stmt.where(Recipe.id.in_(recipe_ids))
+    if rows_matching is not None:
+        # Aliased so the subquery doesn't correlate with the outer recipe_books
+        # and drop the recipe's other folder rows.
+        row = aliased(RecipeBook)
+        stmt = stmt.where(Recipe.id.in_(select(row.recipe_id).where(
+            row.user_id == current_user.id, rows_matching(row))))
 
     by_recipe: dict[int, dict] = {}
     for recipe, folder_id, added_at in db.session.execute(stmt):
@@ -244,16 +246,18 @@ def _saved_dict(entry: dict) -> dict:
 @bp.get("")
 def list_saved():
     folder_param = request.args.get("folder_id")
-    entries = _saved()
-    if folder_param == "none":
-        entries = [e for e in entries if not e["folder_ids"]]
-    elif folder_param is not None:
-        if not folder_param.isdigit():
+    if folder_param is None:
+        entries = _saved()
+    elif folder_param == "none":
+        entries = _saved(lambda row: row.folder_id.is_(None))
+    else:
+        # isdigit() alone accepts '²' and other Unicode digits that int() rejects
+        if not (folder_param.isascii() and folder_param.isdigit()):
             return jsonify(error="'folder_id' must be a folder id or 'none'."), 400
         folder_id = int(folder_param)
         if _folder(folder_id) is None:
             return _folder_not_found(folder_id)
-        entries = [e for e in entries if folder_id in e["folder_ids"]]
+        entries = _saved(lambda row: row.folder_id == folder_id)
     return jsonify(recipes=[_saved_dict(e) for e in entries])
 
 
@@ -263,9 +267,9 @@ def save_recipe():
     if not isinstance(body, dict):
         return jsonify(error="Request body must be a JSON object."), 400
     recipe_id, folder_id = body.get("recipe_id"), body.get("folder_id")
-    if not _is_int(recipe_id):
+    if not is_int(recipe_id):
         return jsonify(error="'recipe_id' must be a recipe id."), 400
-    if folder_id is not None and not _is_int(folder_id):
+    if folder_id is not None and not is_int(folder_id):
         return jsonify(error="'folder_id' must be a folder id or null."), 400
 
     # Someone else's private recipe looks missing, the same as in /api/recipes.
@@ -295,7 +299,7 @@ def save_recipe():
             db.session.rollback()  # saved there by a simultaneous request; same outcome
             already = True
 
-    return jsonify(_saved_dict(_saved([recipe_id])[0])), 200 if already else 201
+    return jsonify(_saved_dict(_saved(lambda row: row.recipe_id == recipe_id)[0])), 200 if already else 201
 
 
 @bp.delete("/<int:recipe_id>")

@@ -57,6 +57,19 @@ def test_register_rejects_taken_username_or_email(client, app, field, value):
     assert resp.status_code == 409
 
 
+def test_usernames_differing_only_in_case_are_taken(client, app):
+    register(client)
+    resp = register(app.test_client(), username="Alice", email="other@example.com")
+    assert resp.status_code == 409
+
+
+def test_login_ignores_username_case(client, app):
+    register(app.test_client(), username="Alice")
+    resp = client.post("/api/auth/login", json={"username": "aLICE", "password": PASSWORD})
+    assert resp.status_code == 200
+    assert resp.get_json()["username"] == "Alice"  # keeps the case it was registered with
+
+
 @pytest.mark.parametrize("overrides", [
     {"username": ""},
     {"username": "x" * 81},
@@ -92,6 +105,13 @@ def test_login_failure_is_401_with_same_message(client, app, username, password)
     assert resp.status_code == 401
     assert resp.get_json() == {"error": "Wrong username or password."}  # doesn't say which was wrong
     assert me(client).status_code == 401
+
+
+def test_login_rejects_overlong_password(client, app):
+    register(app.test_client())
+    resp = client.post("/api/auth/login", json={"username": "alice", "password": "x" * 257})
+    assert resp.status_code == 401
+    assert resp.get_json() == {"error": "Wrong username or password."}
 
 
 @pytest.mark.parametrize("payload", [{}, {"username": "alice"}, ["alice"]])

@@ -290,8 +290,16 @@ def test_list_filters_by_folder_and_unfiled(cook, session):
     assert set(saved(cook)) == {a, b, c}
 
 
+def test_folder_list_shows_recipes_other_folders(cook, recipe):
+    winter, soups = folder(cook, "Winter"), folder(cook, "Soups")
+    save(cook, recipe, winter)
+    save(cook, recipe, soups)
+    assert saved(cook, winter) == {recipe: sorted([winter, soups])}
+
+
 def test_list_rejects_bad_folder_param(cook):
     assert cook.get("/api/recipe-book?folder_id=abc").status_code == 400
+    assert cook.get("/api/recipe-book?folder_id=\u00b2").status_code == 400  # isdigit() but not int()
     assert cook.get("/api/recipe-book?folder_id=999").status_code == 404
 
 

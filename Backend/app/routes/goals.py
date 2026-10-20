@@ -20,11 +20,13 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from flask import Blueprint, current_app, jsonify, request
-from flask_login import current_user, login_required
+from flask_login import current_user
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
 from app.models.user import UserGoal
+from app.routes._helpers import is_int, require_login
 
 bp = Blueprint("goals", __name__, url_prefix="/api/goals")
 
@@ -34,18 +36,11 @@ MAX_NAME_CHARS = UserGoal.goal_name.type.length
 MAX_NUMBER = 1_000_000
 
 
-@bp.before_request
-@login_required
-def _require_login():
-    """Applies @login_required to every route in this blueprint."""
+require_login(bp)
 
 
 def _today() -> date:
     return datetime.now(ZoneInfo(current_app.config["GOAL_TIMEZONE"])).date()
-
-
-def _is_int(value) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool)  # True is an int in Python
 
 
 def _number(body, field: str, *, minimum: int) -> tuple[int | None, str | None]:
@@ -53,12 +48,16 @@ def _number(body, field: str, *, minimum: int) -> tuple[int | None, str | None]:
     if not isinstance(body, dict):
         return None, "Request body must be a JSON object."
     value = body.get(field)
-    if not _is_int(value) or not minimum <= value <= MAX_NUMBER:
+    if not is_int(value) or not minimum <= value <= MAX_NUMBER:
         return None, f"'{field}' must be a whole number from {minimum} to {MAX_NUMBER}."
     return value, None
 
 
-def _goal(name: str) -> UserGoal | None:
+def _goal(name: str, *, lock: bool = False) -> UserGoal | None:
+    """With `lock`, the row stays locked until commit, so a read-modify-write
+    can't interleave with another request's and lose its update."""
+    if lock:
+        return db.session.get(UserGoal, (current_user.id, name), with_for_update=True, populate_existing=True)
     return db.session.get(UserGoal, (current_user.id, name))
 
 
@@ -95,7 +94,14 @@ def set_goal(name: str):
         goal = UserGoal(user_id=current_user.id, goal_name=name, goal_progress=0)
         db.session.add(goal)
     goal.goal_value = value
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        # A simultaneous request created it between our check and here; update that one.
+        db.session.rollback()
+        goal, created = _goal(name), False
+        goal.goal_value = value
+        db.session.commit()
     return jsonify(goal.to_dict(_today())), 201 if created else 200
 
 
@@ -111,12 +117,12 @@ def delete_goal(name: str):
 
 @bp.post("/<name>/progress")
 def add_progress(name: str):
-    goal = _goal(name.strip())
-    if goal is None:
-        return _not_found(name)
     amount, error = _number(request.get_json(silent=True), "amount", minimum=-MAX_NUMBER)
     if error:
         return jsonify(error=error), 400
+    goal = _goal(name.strip(), lock=True)
+    if goal is None:
+        return _not_found(name)
 
     today = _today()
     goal.add_progress(amount, today)

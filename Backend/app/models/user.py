@@ -32,6 +32,10 @@ class User(UserMixin, db.Model):
         }
 
 
+# Unique regardless of case, which username's own unique=True doesn't cover.
+db.Index("uq_users_username_lower", db.func.lower(User.username), unique=True)
+
+
 @login_manager.user_loader
 def load_user(user_id: str) -> User | None:
     """Flask-Login calls this with the id from the login cookie on each request."""

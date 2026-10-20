@@ -36,7 +36,8 @@ def upgrade():
     # recipe can have one row per folder.
     op.drop_constraint('recipe_books_pkey', 'recipe_books', type_='primary')
     op.execute('ALTER TABLE recipe_books ADD COLUMN id SERIAL PRIMARY KEY')
-    op.drop_column('recipe_books', 'folder_path')
+    # Only databases migrated before ffd26ab5dec0 stopped adding this column have it.
+    op.execute('ALTER TABLE recipe_books DROP COLUMN IF EXISTS folder_path')
     op.add_column('recipe_books', sa.Column('folder_id', sa.Integer(), nullable=True))
     op.create_foreign_key('recipe_books_folder_id_fkey', 'recipe_books', 'recipe_book_folders',
                           ['folder_id'], ['id'], ondelete='CASCADE')
@@ -68,7 +69,6 @@ def downgrade():
     op.drop_constraint('uq_recipe_books_user_recipe_folder', 'recipe_books', type_='unique')
     op.drop_constraint('recipe_books_folder_id_fkey', 'recipe_books', type_='foreignkey')
     op.drop_column('recipe_books', 'folder_id')
-    op.add_column('recipe_books', sa.Column('folder_path', sa.String(length=512), nullable=True))
     op.execute('DELETE FROM recipe_books a USING recipe_books b '
                'WHERE a.user_id = b.user_id AND a.recipe_id = b.recipe_id AND a.id > b.id')
     op.drop_column('recipe_books', 'id')  # drops the primary key with it

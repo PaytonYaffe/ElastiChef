@@ -12,7 +12,7 @@ request; routes read the user from `flask_login.current_user`. Anything marked
 
 from flask import Blueprint, jsonify, request
 from flask_login import current_user, login_required, login_user, logout_user
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -30,6 +30,12 @@ MAX_EMAIL_CHARS = User.email.type.length
 # Checked against when the username doesn't exist, so a wrong username takes as
 # long as a wrong password and response times don't reveal which accounts exist.
 _DUMMY_HASH = generate_password_hash("not a real password")
+
+
+def _username_is(username: str):
+    # Usernames keep the case they were registered with but match regardless of
+    # it, so 'Alice' and 'alice' can't be two accounts (see the index on User).
+    return func.lower(User.username) == username.lower()
 
 
 @login_manager.unauthorized_handler
@@ -69,7 +75,7 @@ def register():
         return jsonify(error=error), 400
 
     taken = db.session.scalar(select(User).where(
-        or_(User.username == fields["username"], User.email == fields["email"])))
+        or_(_username_is(fields["username"]), User.email == fields["email"])))
     if taken is not None:
         return jsonify(error="That username or email is already registered."), 409
 
@@ -95,8 +101,11 @@ def login():
     username, password = body.get("username"), body.get("password")
     if not isinstance(username, str) or not isinstance(password, str):
         return jsonify(error="'username' and 'password' are required."), 400
+    if len(password) > MAX_PASSWORD_CHARS:
+        # No account can have a longer one, and hashing it would be expensive.
+        return jsonify(error="Wrong username or password."), 401
 
-    user = db.session.scalar(select(User).where(User.username == username.strip()))
+    user = db.session.scalar(select(User).where(_username_is(username.strip())))
     if user is None:
         check_password_hash(_DUMMY_HASH, password)  # same cost as a real check
         return jsonify(error="Wrong username or password."), 401
