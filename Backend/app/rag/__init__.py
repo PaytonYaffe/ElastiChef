@@ -1,11 +1,13 @@
 """The RAG pipeline: embed -> retrieve -> generate.
 
-  * embedder.py  - turns text into vectors
-  * retriever.py - finds passages (recipes + USDA nutrition)
-  * generator.py - Gemini writes the answer from those passages
-  * pipeline.py  - `answer()` runs all three
+  * embedder.py    - turns text into vectors
+  * ingredients.py - finds ingredients in the question ("chicken but no garlic")
+  * retriever.py   - finds passages (recipes + USDA nutrition)
+  * generator.py   - Gemini writes the answer from those passages
+  * pipeline.py    - `answer()` runs them all
 
-indexer.py is run on its own (`python -m app.rag.indexer`), so it isn't imported here.
+indexer.py and ingredients.py also run as commands (`python -m app.rag.indexer`,
+`python -m app.rag.ingredients --build`), so they aren't imported here.
 """
 
 from .embedder import (
