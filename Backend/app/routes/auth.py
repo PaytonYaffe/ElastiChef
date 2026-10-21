@@ -9,13 +9,12 @@ Logging in sets a signed session cookie that the browser sends back on every
 request; routes read the user from `flask_login.current_user`. Anything marked
 `@login_required` answers 401 JSON without it.
 """
-
+import secrets
 from flask import Blueprint, jsonify, request
 from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
-
 from app.extensions import db, login_manager
 from app.models.user import User
 
@@ -30,7 +29,7 @@ MAX_EMAIL_CHARS = User.email.type.length
 # Checked against when the username doesn't exist, so a wrong username takes as
 # long as a wrong password and response times don't reveal which accounts exist.
 _DUMMY_HASH = generate_password_hash("not a real password")
-
+GUEST_PREFIX = "guest-"
 
 def _username_is(username: str):
     # Usernames keep the case they were registered with but match regardless of
@@ -55,6 +54,8 @@ def _validate_registration(body) -> tuple[dict, str | None]:
     if len(username) > MAX_USERNAME_CHARS:
         return {}, f"'username' must be at most {MAX_USERNAME_CHARS} characters."
 
+    if username.lower().startswith(GUEST_PREFIX):
+           return {}, f"Usernames can't start with '{GUEST_PREFIX}'."
     if not isinstance(email, str):
         return {}, "'email' must be a string."
     email = email.strip().lower()
@@ -67,7 +68,7 @@ def _validate_registration(body) -> tuple[dict, str | None]:
 
     return {"username": username, "email": email, "password": password}, None
 
-
+# POST /api/auth/register  {"username", "email", "password"}  ->  201 {user}, logged in
 @bp.post("/register")
 def register():
     fields, error = _validate_registration(request.get_json(silent=True))
@@ -92,7 +93,7 @@ def register():
     login_user(user)
     return jsonify(user.to_dict()), 201
 
-
+# POST /api/auth/guest                                         ->  201 {user}, logged in as a new guest
 @bp.post("/login")
 def login():
     body = request.get_json(silent=True)
@@ -114,15 +115,38 @@ def login():
 
     login_user(user)
     return jsonify(user.to_dict())
+# guest 
+@bp.post("/guest")
+def guest():
+    """Log in as a brand-new guest account: no username or password to enter.
 
-
+       Each call creates its own account, so guests never see each other's meals
+       or saved recipes, and every route that needs login works unchanged. The
+       password is random and never returned, so once a guest logs out (or the
+       cookie is cleared) that account can't be reached again. The login is
+       remembered, so a guest keeps their data across browser restarts until then.
+    """
+    for _ in range(5):  # 8 hex chars rarely collide; retry if one does
+        tag = secrets.token_hex(4)
+        user = User(username=f"{GUEST_PREFIX}{tag}", email=f"{GUEST_PREFIX}{tag}@guest.invalid")
+        user.set_password(secrets.token_urlsafe(32))
+        db.session.add(user)
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            continue
+        login_user(user, remember=True)
+        return jsonify(user.to_dict()), 201
+    return jsonify(error="Couldn't create a guest account. Try again."), 503
+# POST /api/auth/logout                                        ->  204
 @bp.post("/logout")
 def logout():
     # No login required: logging out twice is harmless.
     logout_user()
     return "", 204
 
-
+# GET  /api/auth/me                                            ->  {user}, or 401
 @bp.get("/me")
 @login_required
 def me():
