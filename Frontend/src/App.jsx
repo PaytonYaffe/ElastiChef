@@ -65,7 +65,7 @@ export default function App() {
         )}
       </header>
 
-      <main className="app-main">
+      <main className={`app-main${user ? ' authenticated-layout' : ''}`}>
         {user === undefined && <p className="muted center">Loading…</p>}
         {user === null && (
           <>

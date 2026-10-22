@@ -24,7 +24,7 @@ export default function GoalTracker() {
   const protPct = Math.min(100, Math.round((consumed.protein / goals.protein) * 100))
 
   return (
-    <section className="card">
+    <section className="card goal-tracker-card">
       <h2>Daily Goal Tracker</h2>
 
       <div className="goal-row">
