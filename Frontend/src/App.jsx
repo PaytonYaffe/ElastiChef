@@ -40,7 +40,7 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <div className={`app${user ? ' authenticated-app' : ''}`}>
       {import.meta.env.VITE_MOCK === 'true' && (
         <p className="mock-banner">
           Demo mode: fake data in your browser, no backend. Any username and password work.

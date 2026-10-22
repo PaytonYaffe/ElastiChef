@@ -81,8 +81,10 @@ export default function GoalTracker() {
           value={entry.protein}
           onChange={(e) => setEntry((en) => ({ ...en, protein: e.target.value }))}
         />
-        <button type="submit">Log meal</button>
-        <button type="button" className="secondary" onClick={resetDay}>Reset day</button>
+        <div className="entry-actions">
+          <button type="submit">Log meal</button>
+          <button type="button" className="secondary" onClick={resetDay}>Reset day</button>
+        </div>
       </form>
     </section>
   )
