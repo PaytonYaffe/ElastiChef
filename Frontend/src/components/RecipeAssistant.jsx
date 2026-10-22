@@ -86,7 +86,7 @@ export default function RecipeAssistant() {
 }
 
   return (
-    <section className="card">
+    <section className="card recipe-assistant-card">
       <h2>Recipe Assistant</h2>
       <p className="hint">
         Example: "My plan has oatmeal for breakfast, but I don't want that today. What are my options?"
