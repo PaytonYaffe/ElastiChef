@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { askQuestion } from '../api.js'
 import RecipeCard from './RecipeCard.jsx'
-import { TEST_RECIPE_RESPONSE } from '../testRecipeData.js'
 
 // Some dataset links have no scheme ("www.example.com/..."); without one the
 // browser treats them as paths on our own site.
@@ -35,18 +34,6 @@ export default function RecipeAssistant({ onLog }) {
 
     setQuery('')
 
-    // Frontend-only demo: inject the expected backend JSON without making a request.
-    if (text === '/test-add-meal') {
-      const { answer, sources, recipes } = TEST_RECIPE_RESPONSE
-      const recipe = recipes[Math.floor(Math.random() * recipes.length)]
-      setHistory((h) => [
-        ...h,
-        { role: 'user', text },
-        { role: 'assistant', text: answer, sources, recipes: [recipe] },
-      ])
-      return
-    }
-
     // Show the user's message straight away, before the slow request.
     setHistory((h) => [...h, { role: 'user', text }])
     setLoading(true)
@@ -66,7 +53,7 @@ export default function RecipeAssistant({ onLog }) {
       <h2>Recipe Assistant</h2>
       <p className="hint">
         Example: "My plan has oatmeal for breakfast, but I don't want that today."{' '}
-        For the frontend demo, enter <code>/test-add-meal</code>.
+        To test meal logging, ask <code>/test-add-meal</code> and review the returned recipe.
       </p>
 
       <div className="chat-log">

@@ -39,7 +39,8 @@ async function request(path, options = {}) {
 const post = (path, body) => request(path, { method: 'POST', body: JSON.stringify(body) })
 const put = (path, body) => request(path, { method: 'PUT', body: JSON.stringify(body) })
 const del = (path) => request(path, { method: 'DELETE' })
-// POST /api/ask -> { answer: string, sources: [{ n, source, id, title, link }] }
+// POST /api/ask -> { answer, recipes, ingredients, goals_used, memory }
+// Each recipe includes calories/protein for RecipeCard and may include nutrition details.
 export function askQuestion(question) {
   return request('/api/ask', {
     method: 'POST',
