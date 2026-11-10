@@ -202,7 +202,7 @@ button.secondary:hover {
   padding-right: 0.25rem;
 }
 
-.chat-msg p {
+.chat-msg > p {
   margin: 0;
   padding: 0.6rem 0.85rem;
   border-radius: 10px;
@@ -210,12 +210,12 @@ button.secondary:hover {
   font-size: 0.9rem;
 }
 
-.chat-msg.assistant p {
+.chat-msg.assistant > p {
   background: #eef4ea;
   color: #23291f;
 }
 
-.chat-msg.user p {
+.chat-msg.user > p {
   background: #2f6b3a;
   color: white;
   margin-left: auto;
@@ -253,16 +253,16 @@ button.secondary:hover {
 }
 
 /* Gemini answers contain line breaks; keep them. */
-.chat-msg.assistant p {
+.chat-msg.assistant > p {
   white-space: pre-wrap;
 }
 
-.chat-msg p.error {
+.chat-msg > p.error {
   background: #fbeaea;
   color: #8a2b2b;
 }
 
-.chat-msg p.thinking {
+.chat-msg > p.thinking {
   color: #8a9184;
   font-style: italic;
 }
@@ -312,6 +312,63 @@ button.secondary:hover {
   color: #94621f;
 }
 
+.chat-recipes {
+  width: min(100%, 34rem);
+  margin-top: 0.6rem;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.chat-recipe-card {
+  padding: 0.85rem;
+  border: 1px solid #d3d9cd;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.recipe-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.recipe-category {
+  display: block;
+  margin-bottom: 0.15rem;
+  color: #8a9184;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.recipe-servings {
+  color: #8a9184;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.chat-recipe-card .recipe-description {
+  margin: 0.5rem 0;
+  color: #5a6355;
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+
+.recipe-nutrition {
+  display: flex;
+  gap: 1rem;
+  margin: 0.65rem 0;
+  color: #5a6355;
+  font-size: 0.82rem;
+}
+
+.chat-recipe-card button {
+  width: 100%;
+}
+
 button:disabled,
 input:disabled {
   opacity: 0.6;
@@ -346,18 +403,6 @@ select {
 
 .progress-label {
   gap: 1rem;
-}
-
-.mock-banner {
-  margin: -1rem auto 1.25rem;
-  width: fit-content;
-  max-width: 100%;
-  padding: 0.35rem 0.85rem;
-  border-radius: 999px;
-  background: #fbefdc;
-  color: #94621f;
-  font-size: 0.8rem;
-  text-align: center;
 }
 
 .app-header .user-bar {
@@ -683,7 +728,17 @@ button.tab.active {
 .meal-name {
   flex: 1;
   min-width: 0;
+  display: grid;
   overflow-wrap: anywhere;
+}
+
+.meal-name small {
+  color: #8a9184;
+  font-size: 0.72rem;
+}
+
+.goal-tracker-card {
+  overflow-y: auto !important;
 }
 
 .meal-nums {
@@ -931,7 +986,7 @@ body.modal-open {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .chat-msg p,
+  .chat-msg > p,
   .source-list {
     max-width: 100%;
   }
