@@ -11,6 +11,7 @@ export default function App() {
   // undefined: still checking the session cookie; null: logged out.
   const [user, setUser] = useState(undefined)
   const [bootError, setBootError] = useState(null)
+  const [loggedMeals, setLoggedMeals] = useState([])
 
   useEffect(() => {
     api.onUnauthorized(() => setUser(null)) // session expired mid-use
@@ -35,17 +36,32 @@ export default function App() {
     try {
       await api.logout()
     } finally {
+      setLoggedMeals([])
       setUser(null)
     }
   }
 
+  function handleLogRecipe(recipe) {
+    setLoggedMeals((meals) => [
+      ...meals,
+      {
+        id: crypto.randomUUID(),
+        recipeId: recipe.id,
+        name: recipe.title,
+        calories: Number(recipe.calories) || 0,
+        protein: Number(recipe.protein) || 0,
+        mealType: recipe.category || 'Meal',
+        loggedAt: new Date().toISOString(),
+      },
+    ])
+  }
+
+  function handleRemoveMeal(mealId) {
+    setLoggedMeals((meals) => meals.filter((meal) => meal.id !== mealId))
+  }
+
   return (
     <div className={`app${user ? ' authenticated-app' : ''}`}>
-      {import.meta.env.VITE_MOCK === 'true' && (
-        <p className="mock-banner">
-          Demo mode: fake data in your browser, no backend. Any username and password work.
-        </p>
-      )}
       <header className="app-header">
         <h1>ElastiChef</h1>
         <p>Recipes that fit your goals — ask, track, eat.</p>
@@ -80,9 +96,12 @@ export default function App() {
         )}
         {user && (
           <>
-            <GoalTracker />
-            {/* View/Log do nothing until the recipe view is wired in. */}
-            <RecipeAssistant remaining={null} onView={() => {}} onLog={() => {}} />
+            <GoalTracker
+              loggedMeals={loggedMeals}
+              onRemoveMeal={handleRemoveMeal}
+              onResetMeals={() => setLoggedMeals([])}
+            />
+            <RecipeAssistant onLog={handleLogRecipe} />
           </>
         )}
       </main>
