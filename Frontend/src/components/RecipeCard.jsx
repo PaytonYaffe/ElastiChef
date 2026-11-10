@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 export default function RecipeCard({ recipe, onLog }) {
   const [status, setStatus] = useState('idle')
+  const [error, setError] = useState(null)
   const [nutrition, setNutrition] = useState({
     calories: String(recipe.calories ?? ''),
     protein: String(recipe.protein ?? ''),
@@ -27,10 +28,12 @@ export default function RecipeCard({ recipe, onLog }) {
     if (!Number.isFinite(calories) || calories < 0 || !Number.isFinite(protein) || protein < 0) return
 
     setStatus('logging')
+    setError(null)
     try {
       await onLog({ ...recipe, calories, protein })
       setStatus('logged')
-    } catch {
+    } catch (err) {
+      setError(err?.message || "Couldn't add this meal. Try again.")
       setStatus('editing')
     }
   }
@@ -90,6 +93,7 @@ export default function RecipeCard({ recipe, onLog }) {
               Cancel
             </button>
           </div>
+          {error && <p className="form-error" role="alert">{error}</p>}
         </form>
       ) : (
         <>
