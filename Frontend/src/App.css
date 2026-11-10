@@ -365,8 +365,49 @@ button.secondary:hover {
   font-size: 0.82rem;
 }
 
-.chat-recipe-card button {
+.chat-recipe-card > button {
   width: 100%;
+}
+
+.recipe-log-form {
+  margin-top: 0.65rem;
+  padding: 0.7rem;
+  border-radius: 8px;
+  background: #f6f8f4;
+}
+
+.recipe-log-form > p {
+  margin: 0 0 0.55rem;
+  color: #5a6355;
+  font-size: 0.8rem;
+}
+
+.recipe-log-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.recipe-log-fields label {
+  display: grid;
+  gap: 0.2rem;
+  color: #5a6355;
+  font-size: 0.75rem;
+}
+
+.recipe-log-fields input {
+  width: 100%;
+}
+
+.recipe-log-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+.recipe-log-actions button {
+  flex: 1;
+  padding-inline: 0.6rem;
 }
 
 button:disabled,

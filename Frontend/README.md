@@ -29,8 +29,9 @@ later).
 
 The meal backend does not need to exist yet. Log in (or continue as a guest), enter
 `/test-add-meal` in the Recipe Assistant, and submit it. The frontend injects the dummy
-JSON in `src/testRecipeData.js` and displays a recipe card. Click **Add to log** to update
-the calorie/protein totals and add the recipe to **Today's recipe log**.
+JSON in `src/testRecipeData.js` and displays several recipe cards. Click **Add to log**,
+edit or confirm the calories and protein, then click **Confirm and add** to update the
+totals and add the recipe to **Today's recipe log**.
 
 This test command never calls `/api/ask` or `/api/meals`. Refreshing the page clears the
 frontend-only log.

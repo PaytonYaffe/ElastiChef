@@ -2,18 +2,44 @@ import { useState } from 'react'
 
 export default function RecipeCard({ recipe, onLog }) {
   const [status, setStatus] = useState('idle')
+  const [nutrition, setNutrition] = useState({
+    calories: String(recipe.calories ?? ''),
+    protein: String(recipe.protein ?? ''),
+  })
 
-  async function handleLog() {
-    if (status !== 'idle') return
+  function startLogging() {
+    setNutrition({
+      calories: String(recipe.calories ?? ''),
+      protein: String(recipe.protein ?? ''),
+    })
+    setStatus('editing')
+  }
+
+  function cancelLogging() {
+    setStatus('idle')
+  }
+
+  async function confirmLog(event) {
+    event.preventDefault()
+    const calories = Number(nutrition.calories)
+    const protein = Number(nutrition.protein)
+
+    if (!Number.isFinite(calories) || calories < 0 || !Number.isFinite(protein) || protein < 0) return
+
     setStatus('logging')
-
     try {
-      await onLog(recipe)
+      await onLog({ ...recipe, calories, protein })
       setStatus('logged')
     } catch {
-      setStatus('idle')
+      setStatus('editing')
     }
   }
+
+  const nutritionIsValid =
+    nutrition.calories !== '' &&
+    nutrition.protein !== '' &&
+    Number(nutrition.calories) >= 0 &&
+    Number(nutrition.protein) >= 0
 
   return (
     <article className="chat-recipe-card">
@@ -27,14 +53,56 @@ export default function RecipeCard({ recipe, onLog }) {
 
       {recipe.description && <p className="recipe-description">{recipe.description}</p>}
 
-      <div className="recipe-nutrition" aria-label="Recipe nutrition">
-        <span><strong>{recipe.calories}</strong> calories</span>
-        <span><strong>{recipe.protein}g</strong> protein</span>
-      </div>
+      {status === 'editing' || status === 'logging' ? (
+        <form className="recipe-log-form" onSubmit={confirmLog}>
+          <p>Confirm nutrition before adding this meal:</p>
+          <div className="recipe-log-fields">
+            <label>
+              Calories
+              <input
+                type="number"
+                min="0"
+                step="1"
+                required
+                value={nutrition.calories}
+                disabled={status === 'logging'}
+                onChange={(event) => setNutrition((current) => ({ ...current, calories: event.target.value }))}
+              />
+            </label>
+            <label>
+              Protein (g)
+              <input
+                type="number"
+                min="0"
+                step="0.1"
+                required
+                value={nutrition.protein}
+                disabled={status === 'logging'}
+                onChange={(event) => setNutrition((current) => ({ ...current, protein: event.target.value }))}
+              />
+            </label>
+          </div>
+          <div className="recipe-log-actions">
+            <button type="submit" disabled={status === 'logging' || !nutritionIsValid}>
+              {status === 'logging' ? 'Adding…' : 'Confirm and add'}
+            </button>
+            <button type="button" className="secondary" disabled={status === 'logging'} onClick={cancelLogging}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <div className="recipe-nutrition" aria-label="Recipe nutrition">
+            <span><strong>{recipe.calories}</strong> calories</span>
+            <span><strong>{recipe.protein}g</strong> protein</span>
+          </div>
 
-      <button type="button" onClick={handleLog} disabled={status !== 'idle'}>
-        {status === 'logging' ? 'Adding…' : status === 'logged' ? 'Added to log ✓' : 'Add to log'}
-      </button>
+          <button type="button" onClick={startLogging} disabled={status === 'logged'}>
+            {status === 'logged' ? 'Added to log ✓' : 'Add to log'}
+          </button>
+        </>
+      )}
     </article>
   )
 }

@@ -1,7 +1,7 @@
 // Temporary frontend fixture for the /test-add-meal chat command.
 // Its shape documents the JSON contract expected from POST /api/ask.
 export const TEST_RECIPE_RESPONSE = {
-  answer: 'Here is a high-protein dinner you can add to today\'s meal log.',
+  answer: 'Here are three meal ideas. Review the nutrition values before adding one to today\'s log.',
   recipes: [
     {
       id: 9001,
@@ -19,6 +19,44 @@ export const TEST_RECIPE_RESPONSE = {
       directions: [
         'Season and grill the chicken.',
         'Serve over brown rice with roasted vegetables.',
+      ],
+    },
+    {
+      id: 9002,
+      title: 'Greek Yogurt Berry Crunch',
+      description: 'Greek yogurt with mixed berries, almonds, granola, and honey.',
+      calories: 315,
+      protein: 24,
+      servings: 1,
+      category: 'Breakfast',
+      ingredients: [
+        '1 cup Greek yogurt',
+        '1 cup mixed berries',
+        '1/4 cup granola',
+        '2 tbsp almonds',
+      ],
+      directions: [
+        'Add the yogurt and berries to a bowl.',
+        'Top with granola, almonds, and honey.',
+      ],
+    },
+    {
+      id: 9003,
+      title: 'Spicy Chickpea Power Bowl',
+      description: 'Roasted chickpeas, quinoa, greens, and creamy tahini dressing.',
+      calories: 460,
+      protein: 19,
+      servings: 1,
+      category: 'Lunch',
+      ingredients: [
+        '1 cup roasted chickpeas',
+        '3/4 cup cooked quinoa',
+        '2 cups mixed greens',
+        '2 tbsp tahini dressing',
+      ],
+      directions: [
+        'Place quinoa and greens in a bowl.',
+        'Add chickpeas and finish with tahini dressing.',
       ],
     },
   ],
