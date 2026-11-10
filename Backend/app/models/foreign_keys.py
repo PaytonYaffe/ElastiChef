@@ -13,6 +13,14 @@ def recipe_fk(**kwargs):
     return db.Column(db.Integer, db.ForeignKey("recipes.id", ondelete="CASCADE"), **kwargs)
 
 
+def ingredient_fk(**kwargs):
+    """A column referencing canonical_ingredients.name. Rows using it are deleted
+    along with the ingredient, and follow it if it is renamed."""
+    return db.Column(
+        db.Text, db.ForeignKey("canonical_ingredients.name", ondelete="CASCADE", onupdate="CASCADE"),
+        **kwargs)
+
+
 def user_fk(**kwargs):
     """A column referencing users.id. Rows using it are deleted along with their
     user (ON DELETE CASCADE), so use this for every reference to a user."""
