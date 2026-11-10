@@ -4,7 +4,7 @@ from flask_login import UserMixin
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.extensions import db, login_manager
-from app.models.foreign_keys import folder_fk, recipe_fk, user_fk
+from app.models.foreign_keys import folder_fk, ingredient_fk, recipe_fk, user_fk
 
 
 class User(UserMixin, db.Model):
@@ -120,4 +120,30 @@ class UserGoal(db.Model):
             "value": self.goal_value,
             "progress": self.progress_on(day),
             "date": day.isoformat(),
+        }
+
+
+PREFERENCE_KINDS = ("avoid", "dislike")
+
+
+class UserIngredientPreference(db.Model):
+    """Something a user told us about an ingredient, remembered across sessions:
+    "avoid" (an allergy or a rule, never suggest it) or "dislike" (prefer not to).
+    One row per user and ingredient, so stating it again changes the kind."""
+
+    __tablename__ = "user_ingredient_preferences"
+    __table_args__ = (
+        db.CheckConstraint("kind IN ('avoid', 'dislike')", name="ck_user_ingredient_preferences_kind"),
+    )
+
+    user_id = user_fk(primary_key=True)
+    canonical_ingredient = ingredient_fk(primary_key=True, index=True)
+    kind = db.Column(db.String(16), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+
+    def to_dict(self) -> dict:
+        return {
+            "ingredient": self.canonical_ingredient,
+            "kind": self.kind,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
         }
