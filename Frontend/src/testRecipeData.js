@@ -1,7 +1,7 @@
 // Temporary frontend fixture for the /test-add-meal chat command.
 // Its shape documents the JSON contract expected from POST /api/ask.
 export const TEST_RECIPE_RESPONSE = {
-  answer: 'Here are three meal ideas. Review the nutrition values before adding one to today\'s log.',
+  answer: 'Here is a meal idea. Review the nutrition values before adding it to today\'s log.',
   recipes: [
     {
       id: 9001,

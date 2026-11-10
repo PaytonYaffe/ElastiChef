@@ -38,10 +38,11 @@ export default function RecipeAssistant({ onLog }) {
     // Frontend-only demo: inject the expected backend JSON without making a request.
     if (text === '/test-add-meal') {
       const { answer, sources, recipes } = TEST_RECIPE_RESPONSE
+      const recipe = recipes[Math.floor(Math.random() * recipes.length)]
       setHistory((h) => [
         ...h,
         { role: 'user', text },
-        { role: 'assistant', text: answer, sources, recipes },
+        { role: 'assistant', text: answer, sources, recipes: [recipe] },
       ])
       return
     }
