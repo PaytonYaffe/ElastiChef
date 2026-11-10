@@ -130,6 +130,16 @@ python -m app.rag.indexer --limit 5000  # leave out --limit to index everything
 - Re-running `load_recipes.py` renumbers recipes and deletes all vectors, so run the indexer again afterwards.
 - If you change `recipe_to_passage()` in `retriever.py` (what text gets embedded), re-run with `--reindex`.
 
+## 6. Load USDA nutrition facts
+With recipes loaded, fill `canonical_ingredients` (every ingredient name used by at least 100 recipes) and `ingredient_nutrients` (the USDA food matched to each, with nutrients per 100 g and portion weights such as 1 cup = 227 g). From `DataLoading/`:
+```
+python load_usda_nutrients.py                # add --review-only to try it without changing the database
+```
+- It downloads the USDA Foundation and SR Legacy datasets once (about 14 MB, into `DataLoading/data/usda/`), then takes a couple of minutes. It needs no API key.
+- Running it again replaces `ingredient_nutrients`, so it is safe to repeat.
+- Every match is written to `usda_matches.csv`, most used ingredients first. Names are matched automatically, so check the ones you care about: to fix one, add a line to `usda_overrides.csv` (ingredient, exact USDA food name) and run the script again.
+- Ingredients with no good match ("patience", "topping") get no row, and the nutrient columns are null where USDA lists no value.
+
 ## Asking questions (RAG)
 `POST /api/ask` answers a question using only recipes and nutrition facts we retrieve:
 1. **Find ingredients** named in the question (`ingredients.py`): "chicken and rice but no garlic" → include `chicken`, `rice`; exclude `garlic` and related names (`garlic powder`, `garlic salt`, …).
@@ -186,6 +196,9 @@ Models live in `Backend/app/models/`; the schema is built by the migrations in `
 | `recipes` | `id`, `title`, `ingredients`, `directions`, `link` | Recipe text as it appears in the source dataset. `ingredients` is the full ingredient lines, quantities included (e.g. `1 c. brown sugar`) |
 | `recipe_metadata` | `recipe_id` (PK, FK → `recipes.id`), `canonical_ingredients` (`text[]`) | The recipe's cleaned ingredient names (see below), used for filtering |
 | `recipe_embeddings` | `recipe_id` (PK, FK → `recipes.id`), `embedding` (`vector(384)`) | One embedding per recipe for semantic search |
+| `canonical_ingredients` | `name` (PK), `recipe_count` | Every cleaned ingredient name used by 100+ recipes; filled by `load_usda_nutrients.py` |
+| `ingredient_nutrients` | `canonical_ingredient` (PK, FK → `canonical_ingredients.name`), `fdc_id`, `fdc_description`, `data_type`, `match_score`, 9 nutrient columns per 100 g, `portions` (`jsonb`) | The USDA food matched to each ingredient. No row means no good match; a null nutrient means USDA doesn't list it |
+| `user_ingredient_preferences` | `user_id` (PK, FK → `users.id`), `canonical_ingredient` (PK, FK → `canonical_ingredients.name`), `kind` (`avoid`/`dislike`), `created_at` | Ingredients a user told us to avoid or that they dislike. Matched by exact name: "peanuts" doesn't cover "peanut butter" |
 
 `recipe_metadata` and `recipe_embeddings` are one-to-one with `recipes`, keyed by `recipe_id`.
 
