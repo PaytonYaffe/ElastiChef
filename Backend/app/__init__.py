@@ -27,7 +27,7 @@ def create_app():
     cors.init_app(app, origins=["http://localhost:5173"])
     login_manager.init_app(app)
 
-    from app.models import user, recipe  # noqa: F401 -- registers models with SQLAlchemy metadata
+    from app.models import meal, nutrition, recipe, user  # noqa: F401 -- registers models with SQLAlchemy metadata
 
     from app.routes.auth import bp as auth_bp
     app.register_blueprint(auth_bp)
@@ -53,4 +53,6 @@ def create_app():
     from app.routes.recipe_book import bp as recipe_book_bp
     app.register_blueprint(recipe_book_bp)
 
+    from app.routes.meals import bp as meals_bp
+    app.register_blueprint(meals_bp)
     return app

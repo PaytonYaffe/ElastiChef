@@ -5,13 +5,68 @@ import GoalTracker from './components/GoalTracker.jsx'
 import RecipeAssistant from './components/RecipeAssistant.jsx'
 import './App.css'
 
-// Login stage: the login screen in front of the original tracker and assistant.
-// Replaced by the full App.jsx once hooks.js and the new components are in.
+// The backend only accepts these meal types (lowercase).
+const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack']
+
+// A sensible meal type for meals logged without one, by time of day.
+function guessMealType() {
+  const h = new Date().getHours()
+  if (h < 11) return 'breakfast'
+  if (h < 15) return 'lunch'
+  if (h >= 17 && h < 22) return 'dinner'
+  return 'snack'
+}
+
+// A recipe card's category ("Dinner") as a backend meal type ("dinner").
+function toMealType(category) {
+  const type = String(category ?? '').toLowerCase()
+  return MEAL_TYPES.includes(type) ? type : guessMealType()
+}
+
+const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1)
+
+// A meal from /api/meals in the shape the tracker displays.
+function fromApi(meal) {
+  return {
+    id: meal.id,
+    recipeId: meal.recipe_id,
+    name: meal.name,
+    calories: meal.calories,
+    protein: meal.protein,
+    mealType: capitalize(meal.meal_type),
+    date: meal.date,
+    loggedAt: meal.logged_at,
+  }
+}
+
 export default function App() {
   // undefined: still checking the session cookie; null: logged out.
   const [user, setUser] = useState(undefined)
   const [bootError, setBootError] = useState(null)
   const [loggedMeals, setLoggedMeals] = useState([])
+  const [today, setToday] = useState(null) // the server's date, for "Reset day"
+  const [mealError, setMealError] = useState(null)
+
+  // Load today's meals from the backend whenever someone logs in.
+  useEffect(() => {
+    if (!user) {
+      setLoggedMeals([])
+      return
+    }
+    let cancelled = false
+    setMealError(null)
+    api
+      .getMeals()
+      .then((day) => {
+        if (cancelled) return
+        setToday(day.date)
+        setLoggedMeals(day.meals.map(fromApi))
+      })
+      .catch((err) => !cancelled && setMealError(err.message))
+    return () => {
+      cancelled = true
+    }
+  }, [user?.id])
 
   useEffect(() => {
     api.onUnauthorized(() => setUser(null)) // session expired mid-use
@@ -36,28 +91,63 @@ export default function App() {
     try {
       await api.logout()
     } finally {
-      setLoggedMeals([])
-      setUser(null)
+      setUser(null) // the effect above clears the log
     }
   }
 
-  function handleLogRecipe(recipe) {
-    setLoggedMeals((meals) => [
-      ...meals,
-      {
-        id: crypto.randomUUID(),
-        recipeId: recipe.id,
-        name: recipe.title,
-        calories: Number(recipe.calories) || 0,
-        protein: Number(recipe.protein) || 0,
-        mealType: recipe.category || 'Meal',
-        loggedAt: new Date().toISOString(),
-      },
-    ])
+  // Saves a meal and adds the saved row (with its id and date) to the log.
+  // Throws on failure so the caller can show the error.
+  async function saveMeal(meal) {
+    const saved = await api.addMeal(meal)
+    setMealError(null)
+    setLoggedMeals((meals) => [...meals, fromApi(saved)])
   }
 
-  function handleRemoveMeal(mealId) {
-    setLoggedMeals((meals) => meals.filter((meal) => meal.id !== mealId))
+  // From a chat recipe card. Numbers are whole, as the backend requires.
+  async function handleLogRecipe(recipe) {
+    const meal = {
+      name: recipe.title,
+      calories: Math.round(Number(recipe.calories) || 0),
+      protein: Math.round(Number(recipe.protein) || 0),
+      meal_type: toMealType(recipe.category),
+      recipe_id: Number.isInteger(recipe.id) ? recipe.id : null,
+    }
+    try {
+      await saveMeal(meal)
+    } catch (err) {
+      // Test recipes (and any recipe not in our database) have no matching
+      // recipe row: log the meal anyway, just without the link.
+      if (err.status === 404 && meal.recipe_id !== null) {
+        await saveMeal({ ...meal, recipe_id: null })
+      } else {
+        throw err
+      }
+    }
+  }
+
+  // From the tracker's manual "Log meal" form.
+  async function handleAddMeal({ name, calories, protein }) {
+    await saveMeal({ name, calories, protein, meal_type: guessMealType() })
+  }
+
+  async function handleRemoveMeal(mealId) {
+    try {
+      await api.deleteMeal(mealId)
+      setMealError(null)
+      setLoggedMeals((meals) => meals.filter((meal) => meal.id !== mealId))
+    } catch (err) {
+      setMealError(err.message)
+    }
+  }
+
+  async function handleResetMeals() {
+    try {
+      await api.clearDay(today)
+      setMealError(null)
+      setLoggedMeals([])
+    } catch (err) {
+      setMealError(err.message)
+    }
   }
 
   return (
@@ -98,8 +188,10 @@ export default function App() {
           <>
             <GoalTracker
               loggedMeals={loggedMeals}
+              error={mealError}
+              onAddMeal={handleAddMeal}
               onRemoveMeal={handleRemoveMeal}
-              onResetMeals={() => setLoggedMeals([])}
+              onResetMeals={handleResetMeals}
             />
             <RecipeAssistant onLog={handleLogRecipe} />
           </>

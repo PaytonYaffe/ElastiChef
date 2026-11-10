@@ -2,30 +2,42 @@ import { useState } from 'react'
 
 const DEFAULT_GOALS = { calories: 2000, protein: 120 }
 
-export default function GoalTracker({ loggedMeals = [], onRemoveMeal, onResetMeals }) {
+export default function GoalTracker({ loggedMeals = [], error, onAddMeal, onRemoveMeal, onResetMeals }) {
   const [goals, setGoals] = useState(DEFAULT_GOALS)
-  const [manualConsumed, setManualConsumed] = useState({ calories: 0, protein: 0 })
-  const [entry, setEntry] = useState({ calories: '', protein: '' })
+  const [entry, setEntry] = useState({ name: '', calories: '', protein: '' })
+  const [formError, setFormError] = useState(null)
+  const [saving, setSaving] = useState(false)
 
+  // Every meal, from chat or the form below, is saved, so totals come from the log alone.
   const consumed = loggedMeals.reduce(
     (totals, meal) => ({
       calories: totals.calories + (Number(meal.calories) || 0),
       protein: totals.protein + (Number(meal.protein) || 0),
     }),
-    manualConsumed,
+    { calories: 0, protein: 0 },
   )
 
-  function addEntry(e) {
+  async function addEntry(e) {
     e.preventDefault()
-    const cal = Number(entry.calories) || 0
-    const prot = Number(entry.protein) || 0
-    if (cal === 0 && prot === 0) return
-    setManualConsumed((c) => ({ calories: c.calories + cal, protein: c.protein + prot }))
-    setEntry({ calories: '', protein: '' })
+    const name = entry.name.trim()
+    const cal = Math.round(Number(entry.calories) || 0)
+    const prot = Math.round(Number(entry.protein) || 0)
+    if (!name) return setFormError('Give the meal a name.')
+    if (cal === 0 && prot === 0) return setFormError('Enter calories, protein, or both.')
+
+    setSaving(true)
+    setFormError(null)
+    try {
+      await onAddMeal?.({ name, calories: cal, protein: prot })
+      setEntry({ name: '', calories: '', protein: '' })
+    } catch (err) {
+      setFormError(err.message)
+    } finally {
+      setSaving(false)
+    }
   }
 
   function resetDay() {
-    setManualConsumed({ calories: 0, protein: 0 })
     onResetMeals?.()
   }
 
@@ -77,6 +89,14 @@ export default function GoalTracker({ loggedMeals = [], onRemoveMeal, onResetMea
 
       <form className="entry-form" onSubmit={addEntry}>
         <input
+          type="text"
+          placeholder="What did you eat?"
+          aria-label="Meal name"
+          maxLength={512}
+          value={entry.name}
+          onChange={(e) => setEntry((en) => ({ ...en, name: e.target.value }))}
+        />
+        <input
           type="number"
           min="0"
           placeholder="Calories eaten"
@@ -91,10 +111,13 @@ export default function GoalTracker({ loggedMeals = [], onRemoveMeal, onResetMea
           onChange={(e) => setEntry((en) => ({ ...en, protein: e.target.value }))}
         />
         <div className="entry-actions">
-          <button type="submit">Log meal</button>
+          <button type="submit" disabled={saving}>{saving ? 'Logging…' : 'Log meal'}</button>
           <button type="button" className="secondary" onClick={resetDay}>Reset day</button>
         </div>
+        {formError && <p className="form-error" role="alert">{formError}</p>}
       </form>
+
+      {error && <p className="form-error" role="alert">{error}</p>}
 
       <div className="meal-log" aria-live="polite">
         <div className="meal-log-head">
@@ -103,7 +126,7 @@ export default function GoalTracker({ loggedMeals = [], onRemoveMeal, onResetMea
         </div>
 
         {loggedMeals.length === 0 ? (
-          <p className="muted">Recipes added from the chat will appear here.</p>
+          <p className="muted">Meals you log, here or from the chat, will appear here.</p>
         ) : (
           <ul className="meal-list">
             {loggedMeals.map((meal) => (
