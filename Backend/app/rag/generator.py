@@ -28,8 +28,15 @@ You are a careful assistant answering questions about food, nutrition, and recip
 Answer using ONLY the numbered context passages provided. They are the entire
 world for this question.
 
-  * If the passages do not contain the answer, say so plainly and stop. Do not
-    fall back on general knowledge, and do not guess at a number.
+  * If no passage is relevant, say so plainly and stop. Do not fall back on
+    general knowledge, and do not guess at a number.
+  * If passages are relevant but don't cover every part of the question (for
+    example, recipes without nutrition facts), still present them and say
+    briefly what you can't confirm.
+  * Recipe passages contain no nutrition data. Never state a recipe's
+    calories, protein, or other amounts unless a passage gives them.
+  * If an "About the user" section is given (such as their daily goals and
+    what is left today), use it to choose and frame suggestions.
   * Cite the passages you used by number, like [1] or [2, 3].
   * Prefer the passages' own figures and wording over paraphrase when quoting
     quantities.
@@ -59,8 +66,8 @@ class BaseGenerator:
         """The model this generator uses."""
         raise NotImplementedError
 
-    def generate(self, question: str, chunks: Sequence[str]) -> str:
-        """Answer `question` using only `chunks`."""
+    def generate(self, question: str, chunks: Sequence[str], context: str | None = None) -> str:
+        """Answer `question` using only `chunks`. `context` is optional info about the user."""
         raise NotImplementedError
 
     def status(self) -> str:
@@ -68,18 +75,20 @@ class BaseGenerator:
         return "ok"
 
 
-def build_prompt(question: str, chunks: Sequence[str]) -> str:
-    """Build the message for Gemini: numbered passages, then the question.
+def build_prompt(question: str, chunks: Sequence[str], context: str | None = None) -> str:
+    """Build the message for Gemini: numbered passages, about the user, then the question.
 
     The numbers [1], [2]... are what Gemini cites in its answer.
     No passages is fine: Gemini will then say it doesn't know.
+    `context` (e.g. the user's daily goals) is added only when given.
     """
     if not chunks:
-        context = "(no context passages were retrieved)"
+        passages = "(no context passages were retrieved)"
     else:
-        context = "\n\n".join(f"[{i}] {chunk}" for i, chunk in enumerate(chunks, start=1))
+        passages = "\n\n".join(f"[{i}] {chunk}" for i, chunk in enumerate(chunks, start=1))
 
-    return f"Context passages:\n\n{context}\n\nQuestion: {question}"
+    about = f"About the user:\n{context.strip()}\n\n" if context and context.strip() else ""
+    return f"Context passages:\n\n{passages}\n\n{about}Question: {question}"
 
 
 class GeminiGenerator(BaseGenerator):
@@ -115,7 +124,7 @@ class GeminiGenerator(BaseGenerator):
     def model_name(self) -> str:
         return self._model_name
 
-    def generate(self, question: str, chunks: Sequence[str]) -> str:
+    def generate(self, question: str, chunks: Sequence[str], context: str | None = None) -> str:
         question = question.strip()
         if not question:
             raise GenerationError("Cannot generate an answer for an empty question.")
@@ -134,7 +143,7 @@ class GeminiGenerator(BaseGenerator):
             try:
                 response = client.models.generate_content(
                     model=self._model_name,
-                    contents=build_prompt(question, chunks),
+                    contents=build_prompt(question, chunks, context),
                     config=config,
                 )
             except errors.APIError as exc:

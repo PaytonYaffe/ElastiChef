@@ -55,8 +55,9 @@ class FakeRetriever(BaseRetriever):
         self.error = error
         self.calls = []
 
-    def retrieve(self, query, k=None):
+    def retrieve(self, query, k=None, *, include=None, exclude=None):
         self.calls.append((query, k))
+        self.filters = (include, exclude)
         if self.error:
             raise RetrievalError(self.error)
         return self.chunks
@@ -142,7 +143,12 @@ def test_max_distance_is_off_unless_set(monkeypatch):
 
 def test_usda_query_drops_question_words():
     assert usda_query("How much protein is in a roasted chicken breast?") == \
-        "protein roasted chicken breast"
+        "roasted chicken breast"
+
+
+def test_usda_query_drops_meal_and_goal_words():
+    """ "dinner" made USDA return baby food ("Babyfood, dinner, chicken and rice")."""
+    assert usda_query("high-protein dinner with chicken and rice") == "chicken rice"
 
 
 def test_usda_query_falls_back_when_nothing_survives():
@@ -178,7 +184,7 @@ def test_usda_retrieve_builds_chunks_with_links(monkeypatch):
     monkeypatch.setattr(retriever, "_search", fake_search)
     [hit] = retriever.retrieve("How many calories in roasted chicken breast?")
 
-    assert seen == {"query": "calories roasted chicken breast", "k": 2}
+    assert seen == {"query": "roasted chicken breast", "k": 5}  # 2 wanted + 3 spare
     assert hit.source == "usda"
     assert hit.source_id == 171477
     assert hit.link == "https://fdc.nal.usda.gov/food-details/171477/nutrients"
@@ -230,6 +236,41 @@ def test_usda_status_warns_about_demo_key(monkeypatch):
     assert "DEMO_KEY" in UsdaNutritionRetriever().status()
 
 
+def food(fdc_id, description):
+    return {"fdcId": fdc_id, "description": description, "dataType": "SR Legacy", "foodNutrients": []}
+
+
+def test_usda_looks_up_each_found_ingredient_on_its_own(monkeypatch):
+    """Searching "chicken rice" together found baby food; one search each doesn't."""
+    retriever = UsdaNutritionRetriever(api_key="k", k=3)
+    searched = []
+    results = {
+        "chicken breast": [food(1, "Chicken, breast, roasted"), food(2, "Chicken, breast, fried")],
+        "rice": [food(3, "Rice, white, cooked"), food(4, "Rice, brown, cooked")],
+    }
+
+    def fake_search(query, k):
+        searched.append(query)
+        return {"foods": results[query]}
+
+    monkeypatch.setattr(retriever, "_search", fake_search)
+    hits = retriever.retrieve("I'm craving a big high-protein dinner", include=["chicken breast", "rice"])
+
+    assert searched == ["chicken breast", "rice"]
+    assert [h.source_id for h in hits] == [1, 2, 3]  # 3 wanted: 2 from the first, 1 from the second
+
+
+def test_usda_skips_baby_food(monkeypatch):
+    retriever = UsdaNutritionRetriever(api_key="k", k=2)
+    monkeypatch.setattr(retriever, "_search", lambda query, k: {"foods": [
+        food(1, "Babyfood, dinner, chicken and rice"), food(2, "Chicken, roasted"), food(3, "Rice, cooked"),
+    ]})
+
+    hits = retriever.retrieve("chicken and rice")
+
+    assert [h.title for h in hits] == ["Chicken, roasted", "Rice, cooked"]
+
+
 # --- composite ---------------------------------------------------------------
 
 
@@ -241,6 +282,14 @@ def test_composite_concatenates_sources_in_order_and_passes_k_to_each():
 
     assert [(h.source, h.source_id) for h in hits] == [("recipe", 1), ("recipe", 2), ("usda", 9)]
     assert recipes.calls == usda.calls == [("q", 2)]
+
+
+def test_composite_passes_ingredient_filters_to_every_source():
+    recipes, usda = FakeRetriever(), FakeRetriever()
+
+    CompositeRetriever([recipes, usda]).retrieve("q", include=["rice"], exclude=["garlic"])
+
+    assert recipes.filters == usda.filters == (["rice"], ["garlic"])
 
 
 def test_composite_survives_one_failing_source():
@@ -348,6 +397,48 @@ def test_ingredient_filter_combines_with_ranking(session):
     hits = pg_retriever(session).retrieve("axis0", ingredients=["onion", "garlic"])
 
     assert [h.source_id for h in hits] == [best.id, worse.id]
+
+
+@pytest.mark.db
+def test_include_needs_every_ingredient(session):
+    add_recipe(session, "Chicken only", one_hot(0), ["chicken"])
+    both = add_recipe(session, "Chicken and rice", one_hot(1), ["chicken", "rice"])
+
+    hits = pg_retriever(session).retrieve("axis0", include=["chicken", "rice"])
+
+    assert [h.source_id for h in hits] == [both.id]
+
+
+@pytest.mark.db
+def test_include_falls_back_to_any_when_nothing_has_all(session):
+    chicken = add_recipe(session, "Chicken", one_hot(0), ["chicken"])
+    rice = add_recipe(session, "Rice", one_hot(1), ["rice"])
+    add_recipe(session, "Soup", one_hot(0), ["carrots"])
+
+    hits = pg_retriever(session).retrieve("axis0", include=["chicken", "rice"])
+
+    assert [h.source_id for h in hits] == [chicken.id, rice.id]
+
+
+@pytest.mark.db
+def test_exclude_leaves_out_recipes_with_any_of_them(session):
+    add_recipe(session, "Garlic chicken", one_hot(0), ["chicken", "garlic"])
+    add_recipe(session, "Chicken with garlic powder", one_hot(0), ["chicken", "garlic powder"])
+    plain = add_recipe(session, "Plain chicken", one_hot(1), ["chicken"])
+
+    hits = pg_retriever(session).retrieve("axis0", exclude=["garlic", "garlic powder"])
+
+    assert [h.source_id for h in hits] == [plain.id]
+
+
+@pytest.mark.db
+def test_include_and_exclude_together(session):
+    add_recipe(session, "Chicken, rice, garlic", one_hot(0), ["chicken", "rice", "garlic"])
+    keep = add_recipe(session, "Chicken and rice", one_hot(1), ["chicken", "rice"])
+
+    hits = pg_retriever(session).retrieve("axis0", include=["chicken", "rice"], exclude=["garlic"])
+
+    assert [h.source_id for h in hits] == [keep.id]
 
 
 @pytest.mark.db

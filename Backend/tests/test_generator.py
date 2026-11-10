@@ -89,6 +89,18 @@ def test_no_chunks_is_not_an_error():
     assert "q" in prompt
 
 
+def test_user_context_goes_before_the_question():
+    prompt = build_prompt("dinner ideas", CHUNKS, context="protein: target 120, 50 left")
+
+    assert "About the user:\nprotein: target 120, 50 left" in prompt
+    assert prompt.index("About the user") < prompt.index("Question: dinner ideas")
+
+
+def test_no_user_context_means_no_about_section():
+    assert "About the user" not in build_prompt("q", CHUNKS)
+    assert "About the user" not in build_prompt("q", CHUNKS, context="   ")
+
+
 # --- configuration -----------------------------------------------------------
 
 

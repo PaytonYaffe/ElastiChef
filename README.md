@@ -24,7 +24,7 @@ ElastiChef/
 │   ├── tests/
 │   ├── config.py
 │   └── wsgi.py
-├── Data Loading/        # ingredient cleanup, dedup, and recipe loading scripts
+├── DataLoading/         # ingredient cleanup, dedup, and recipe loading scripts
 ├── docker-compose.yml   # local Postgres with pgvector
 └── README.md
 ```
@@ -85,7 +85,7 @@ Install dependencies:
 pip install -r requirements.txt
 ```
 
-Copy `.env.example` to `.env` in the repo root and fill it in. The backend and the `Data Loading` scripts both search parent folders for `.env`, so one file serves both. The database line should match the Docker container:
+Copy `.env.example` to `.env` in the repo root and fill it in. The backend and the `DataLoading` scripts both search parent folders for `.env`, so one file serves both. The database line should match the Docker container:
 ```
 DATABASE_URL=postgresql+psycopg2://user:pass@localhost:5432/elastichef
 ```
@@ -117,7 +117,7 @@ npm run dev
 The app should now be running at `http://localhost:5173`.
 
 ## 5. Load recipes and build the search index
-Recipes are loaded from the cleaned recipe CSV (too big for git; get it from the team, or build it with the scripts in "Cleaned ingredients"). Point `RECIPE_CSV_PATH` in `.env` at it, or pass `--csv <file>`. From `Data Loading/`:
+Recipes are loaded from the cleaned recipe CSV (too big for git; get it from the team, or build it with the scripts in "Cleaned ingredients"). Point `RECIPE_CSV_PATH` in `.env` at it, or pass `--csv <file>`. From `DataLoading/`:
 ```
 python load_recipes.py --limit 5000     # leave out --limit to load everything
 ```
@@ -132,25 +132,37 @@ python -m app.rag.indexer --limit 5000  # leave out --limit to index everything
 
 ## Asking questions (RAG)
 `POST /api/ask` answers a question using only recipes and nutrition facts we retrieve:
-1. **Embed** the question into a vector (`embedder.py`).
-2. **Retrieve** the closest recipes from `recipe_embeddings` by cosine distance, plus nutrition facts from the USDA API (`retriever.py`). If one source fails, the other still answers.
-3. **Generate** the answer with Gemini, which may only use those passages and cites them as `[1]`, `[2]` (`generator.py`).
+1. **Find ingredients** named in the question (`ingredients.py`): "chicken and rice but no garlic" → include `chicken`, `rice`; exclude `garlic` and related names (`garlic powder`, `garlic salt`, …).
+2. **Embed** the question into a vector (`embedder.py`).
+3. **Retrieve** the closest recipes from `recipe_embeddings` by cosine distance (`retriever.py`). Recipes must contain **all** included ingredients (or any, if none have all) and **none** of the excluded ones. USDA nutrition facts are looked up for the included ingredients. If one source fails, the other still answers.
+4. **Generate** the answer with Gemini, which may only use those passages and cites them as `[1]`, `[2]` (`generator.py`). If the user is logged in, their daily goals (e.g. protein left today) are given to Gemini to tailor suggestions.
 
 Request:
 ```json
-{ "question": "high-protein dinner with chicken" }
+{ "question": "high-protein dinner with chicken and rice, no garlic" }
 ```
-Response (`sources[n-1]` is citation `[n]`; `link` is `null` when a recipe has none):
+Response (`sources[n-1]` is citation `[n]`; `link` is `null` when a recipe has none; `goals_used` is `[]` when logged out):
 ```json
 {
-  "answer": "Try Garlic Chicken [1] ... 31 g protein per 100 g [5].",
+  "answer": "Try Fast Chicken And Rice [1] ... chicken breast has 31 g protein per 100 g [5].",
   "sources": [
-    { "n": 1, "source": "recipe", "id": 42, "title": "Garlic Chicken", "link": "http://..." },
+    { "n": 1, "source": "recipe", "id": 42, "title": "Fast Chicken And Rice", "link": "http://..." },
     { "n": 5, "source": "usda", "id": 171477, "title": "Chicken breast...", "link": "https://fdc.nal.usda.gov/food-details/171477/nutrients" }
-  ]
+  ],
+  "ingredients": { "include": ["chicken", "rice"], "exclude": ["garlic", "garlic powder", "..."] },
+  "goals_used": [ { "name": "protein", "value": 120, "progress": 70, "date": "2026-10-20" } ]
 }
 ```
 Errors return `{ "error": "..." }` with `400` (bad question), `429` (Gemini rate-limited), or `502`/`503` (search or model unavailable).
+
+**Ingredient vocabulary (one-time setup).** Ingredient matching uses the ~4.7k ingredient names that appear in at least 100 recipes. Their vectors are saved outside the repo (`~/.cache/elastichef/ingredient_vectors.npz`). Build them once after loading recipes, from `Backend/` (a few minutes on a CPU):
+```
+python -m app.rag.ingredients --build
+python -m app.rag.ingredients "chicken and rice but no garlic"   # try a message
+```
+If you skip this, the first question builds it instead (and is slow).
+
+**Limits.** "No X" works on recipes' cleaned ingredient lists. It can't see hidden ingredients (egg inside mayonnaise) or categories ("dairy-free", "vegan"), so **never present results as allergy-safe**. "No" carries across commas ("no peanuts, almonds") but stops at the end of a sentence. Recipes have no nutrition data yet, so Gemini uses goals to choose and frame suggestions, not to promise numbers.
 
 To try Gemini on its own, from `Backend/` (uses 3 Gemini requests): `python -m tests.demo_generator`
 
@@ -193,12 +205,12 @@ Models live in `Backend/app/models/`; the schema is built by the migrations in `
 **Embeddings.** Vectors come from `sentence-transformers/all-MiniLM-L6-v2` (`Backend/app/rag/embedder.py`), which outputs 384 dimensions, L2-normalized. The column width, the model, and `EMBEDDING_DIM` in `.env` must all agree. Changing the model means a new migration and re-embedding every row.
 
 ### Cleaned ingredients
-The source dataset's `NER` column lists each recipe's ingredient names, but they're noisy: the same ingredient appears under many spellings (`jalapenos` / `jalapeños`, `chinese five-spice` / `chinese five spice`, `raisin` / `raisins`), plus junk like `'s`, `______`, and `tbsp`. The scripts in `Data Loading/` reduce this to a consistent vocabulary, which is what `recipe_metadata.canonical_ingredients` is meant to hold.
+The source dataset's `NER` column lists each recipe's ingredient names, but they're noisy: the same ingredient appears under many spellings (`jalapenos` / `jalapeños`, `chinese five-spice` / `chinese five spice`, `raisin` / `raisins`), plus junk like `'s`, `______`, and `tbsp`. The scripts in `DataLoading/` reduce this to a consistent vocabulary, which is what `recipe_metadata.canonical_ingredients` is meant to hold.
 
 1. **`ingredient_cleanup.py`** — normalizes every name: repairs broken encoding (`Â¾` → `¾`), strips accents, removes digits/fractions/punctuation, and drops names with fewer than 3 letters or no vowels (abbreviations like `tbsp`, `pkg`; `msg` is kept). Counts how often each name appears, plots the frequency falloff, and embeds each unique name via a local LM Studio server.
 2. **`ingredient_dedup.py`** — names appearing in at least 100 recipes (~4.7k names, ~96% of all ingredient mentions) become the **canonical** vocabulary. Every rarer name is mapped to its most similar canonical name if cosine similarity is ≥ 0.9; otherwise it's kept as is. Names listed in `ingredient_stoplist.txt` are removed. The script writes a copy of the recipe CSV with only the `NER` column rewritten (`<input>_dedup.csv`), plus review files: `ingredient_mapping.csv` (every name → canonical, with similarity) and `canonical_pairs.csv` (canonical names that may still be duplicates, not merged automatically).
 
-Run both from `Data Loading/`. They need `RECIPE_CSV_PATH` in `.env`, and `ingredient_cleanup.py --embed` needs LM Studio serving all-MiniLM-L6-v2.
+Run both from `DataLoading/`. They need `RECIPE_CSV_PATH` in `.env`, and `ingredient_cleanup.py --embed` needs LM Studio serving all-MiniLM-L6-v2.
 
 ## Notes
 - Everyone uses the same Docker credentials, so `DATABASE_URL` matches across machines. They're for local development only — don't reuse them for a deployed database.

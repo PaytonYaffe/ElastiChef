@@ -1,15 +1,29 @@
 """Question answering over recipes and USDA nutrition data.
 
-    POST /api/ask   {"question": "..."}  ->  {"answer": "...", "sources": [...]}
+    POST /api/ask   {"question": "..."}
+        ->  {"answer": "...", "sources": [...],
+             "ingredients": {"include": [...], "exclude": [...]},
+             "goals_used": [goal, ...]}
 
-Runs the full RAG pipeline (`app.rag.answer`): pgvector recipe search plus a
-USDA FoodData Central lookup, then Gemini. `app.rag` loads torch and the Gemini
-SDK on first use, not on import, so the app still starts on a machine without
-them or without GEMINI_API_KEY; only this endpoint degrades.
+Runs the full RAG pipeline (`app.rag.answer`): ingredients named in the question
+filter the recipes ("no garlic" leaves out garlic recipes), then pgvector recipe
+search plus a USDA FoodData Central lookup, then Gemini. If the user is logged
+in, their daily goals (e.g. protein left today) are passed to Gemini too.
+
+`app.rag` loads torch and the Gemini SDK on first use, not on import, so the
+app still starts on a machine without them or without GEMINI_API_KEY; only this
+endpoint degrades.
 """
 
-from flask import Blueprint, current_app, jsonify, request
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
+from flask import Blueprint, current_app, jsonify, request
+from flask_login import current_user
+from sqlalchemy import select
+
+from app.extensions import db
+from app.models.user import UserGoal
 from app.rag import (
     EmbeddingError,
     GenerationError,
@@ -24,6 +38,28 @@ bp = Blueprint("llm", __name__, url_prefix="/api")
 MAX_QUESTION_CHARS = 2000
 
 
+def _todays_goals() -> list[dict]:
+    """The logged-in user's goals with today's progress. Empty when logged out."""
+    if not current_user.is_authenticated:
+        return []
+    today = datetime.now(ZoneInfo(current_app.config["GOAL_TIMEZONE"])).date()
+    goals = db.session.scalars(
+        select(UserGoal).where(UserGoal.user_id == current_user.id).order_by(UserGoal.goal_name))
+    return [goal.to_dict(today) for goal in goals]
+
+
+def _goals_context(goals: list[dict]) -> str | None:
+    """Goals as plain text for Gemini, e.g. "- protein: target 120, 70 logged today, 50 left"."""
+    if not goals:
+        return None
+    lines = ["Daily goals (progress so far today):"]
+    for g in goals:
+        left = g["value"] - g["progress"]
+        status = f"{left} left" if left > 0 else "goal reached"
+        lines.append(f"- {g['name']}: target {g['value']}, {g['progress']} logged today, {status}")
+    return "\n".join(lines)
+
+
 @bp.post("/ask")
 def ask():
     body = request.get_json(silent=True) or {}
@@ -35,8 +71,10 @@ def ask():
     if len(question) > MAX_QUESTION_CHARS:
         return jsonify(error=f"'question' must be at most {MAX_QUESTION_CHARS} characters."), 400
 
+    goals = _todays_goals()
+
     try:
-        result = answer(question)
+        result = answer(question, user_context=_goals_context(goals))
     except (RetrievalError, EmbeddingError):
         # Database down, embedding model missing, or every source failed.
         current_app.logger.exception("Retrieval failed for /api/ask")
@@ -55,4 +93,9 @@ def ask():
         {"n": i, "source": c.source, "id": c.source_id, "title": c.title, "link": c.link}
         for i, c in enumerate(result.sources, start=1)
     ]
-    return jsonify(answer=result.text, sources=sources)
+    return jsonify(
+        answer=result.text,
+        sources=sources,
+        ingredients={"include": result.include, "exclude": result.exclude},
+        goals_used=goals,
+    )

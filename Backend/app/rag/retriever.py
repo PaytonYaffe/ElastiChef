@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from typing import Callable, Sequence
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import Integer, String, Text, column, create_engine, select, table
+from sqlalchemy import Integer, String, Text, column, create_engine, select, table, text
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
@@ -82,8 +82,19 @@ class RetrievedChunk:
 class BaseRetriever:
     """What every retriever must do."""
 
-    def retrieve(self, query: str, k: int | None = None) -> list[RetrievedChunk]:
-        """Return up to `k` passages for `query`, best first."""
+    def retrieve(
+        self,
+        query: str,
+        k: int | None = None,
+        *,
+        include: Sequence[str] | None = None,
+        exclude: Sequence[str] | None = None,
+    ) -> list[RetrievedChunk]:
+        """Return up to `k` passages for `query`, best first.
+
+        `include` / `exclude` are ingredient names found in the question
+        (see ingredients.py). Sources that can't filter by them may ignore them.
+        """
         raise NotImplementedError
 
     def status(self) -> str:
@@ -180,42 +191,26 @@ class PgVectorRecipeRetriever(BaseRetriever):
         query: str,
         k: int | None = None,
         *,
+        include: Sequence[str] | None = None,
+        exclude: Sequence[str] | None = None,
         ingredients: Sequence[str] | None = None,
     ) -> list[RetrievedChunk]:
         """Return up to `k` recipes closest to `query`.
 
-        If `ingredients` is given, only recipes containing all of them count.
+        `include`: recipes must contain ALL of these. If none do, recipes
+        containing ANY of them are used instead.
+        `exclude`: recipes containing ANY of these are left out ("no eggs").
+        `ingredients` is the old name for `include`.
         """
         query = _check_query(query)
         k = max(1, k or self.k)
+        include = list(include or ingredients or [])
+        exclude = list(exclude or [])
         vector = self.embedder.embed_query(query)
 
-        # Order by cosine distance (closest first). This matches the
-        # database's HNSW index, which keeps the search fast.
-        distance = recipe_embeddings.c.embedding.cosine_distance(vector).label("distance")
-        stmt = (
-            select(
-                recipes.c.id, recipes.c.title, recipes.c.ingredients,
-                recipes.c.directions, recipes.c.link, distance,
-            )
-            .select_from(recipe_embeddings.join(
-                recipes, recipes.c.id == recipe_embeddings.c.recipe_id))
-            .order_by(distance)
-            .limit(k)
-        )
-        if ingredients:
-            stmt = stmt.join(
-                recipe_metadata, recipe_metadata.c.recipe_id == recipes.c.id
-            ).where(recipe_metadata.c.canonical_ingredients.contains(list(ingredients)))
-
-        try:
-            if self._session_factory is not None:
-                rows = self._session_factory().execute(stmt).all()
-            else:
-                with self._sessions()() as session:
-                    rows = session.execute(stmt).all()
-        except SQLAlchemyError as exc:
-            raise RetrievalError(f"Recipe search failed: {exc}") from exc
+        rows = self._search(vector, k, include, exclude, match_all=True)
+        if not rows and include:
+            rows = self._search(vector, k, include, exclude, match_all=False)
 
         return [
             RetrievedChunk(
@@ -229,6 +224,49 @@ class PgVectorRecipeRetriever(BaseRetriever):
             for row in rows
             if self.max_distance is None or row.distance <= self.max_distance
         ]
+
+    def _search(self, vector, k, include, exclude, *, match_all):
+        """Run one search. Returns rows sorted closest first."""
+        # Order by cosine distance (closest first). This matches the
+        # database's HNSW index, which keeps the search fast.
+        distance = recipe_embeddings.c.embedding.cosine_distance(vector).label("distance")
+        stmt = (
+            select(
+                recipes.c.id, recipes.c.title, recipes.c.ingredients,
+                recipes.c.directions, recipes.c.link, distance,
+            )
+            .select_from(recipe_embeddings.join(
+                recipes, recipes.c.id == recipe_embeddings.c.recipe_id))
+            .order_by(distance)
+            .limit(k)
+        )
+        filtered = bool(include or exclude)
+        if filtered:
+            names = recipe_metadata.c.canonical_ingredients
+            stmt = stmt.join(recipe_metadata, recipe_metadata.c.recipe_id == recipes.c.id)
+            if include:
+                stmt = stmt.where(names.contains(include) if match_all else names.overlap(include))
+            if exclude:
+                stmt = stmt.where(~names.overlap(exclude))
+
+        try:
+            if self._session_factory is not None:
+                rows = self._run(self._session_factory(), stmt, filtered)
+            else:
+                with self._sessions()() as session:
+                    rows = self._run(session, stmt, filtered)
+        except SQLAlchemyError as exc:
+            raise RetrievalError(f"Recipe search failed: {exc}") from exc
+        return sorted(rows, key=lambda row: row.distance)
+
+    @staticmethod
+    def _run(session, stmt, filtered):
+        if filtered:
+            # With a filter, the HNSW index alone may find fewer than k matches
+            # (it looks at the nearest ~40 vectors, then filters). This makes it
+            # keep searching until it has enough. It only lasts for this query.
+            session.execute(text("SET LOCAL hnsw.iterative_scan = 'relaxed_order'"))
+        return session.execute(stmt).all()
 
     def status(self) -> str:
         cutoff = "none" if self.max_distance is None else self.max_distance
@@ -256,18 +294,26 @@ _NUTRIENTS = (
 )
 
 # Common question words. USDA search matches keywords, so we drop these.
+# Meal and goal words too: "dinner" made USDA return "Babyfood, dinner, ...".
 _FILLER = frozenset("""
     a an and are as at be by can do does for from give has have how i in is it
     its me much many my of on or per please show tell than that the there this
     to what whats which with would you your about any
+    breakfast lunch dinner snack snacks meal meals idea ideas recipe recipes
+    high protein calorie calories healthy quick easy something want need eat make cook
 """.split())
 
 
 def usda_query(question: str) -> str:
-    """Keep only the useful words, e.g. "how much protein in eggs" -> "protein eggs"."""
+    """Keep only the useful words, e.g. "how much protein in eggs" -> "eggs"."""
     words = re.findall(r"[a-z0-9]+", question.lower())
     kept = [w for w in words if w not in _FILLER]
     return " ".join(kept) or question.strip()  # nothing left? use the original
+
+
+def _is_baby_food(food: dict) -> bool:
+    """USDA lists baby foods like "Babyfood, dinner, chicken and rice". Not useful here."""
+    return str(food.get("description", "")).lower().startswith("babyfood")
 
 
 def _format_amount(value: float, unit: str) -> str:
@@ -316,10 +362,35 @@ class UsdaNutritionRetriever(BaseRetriever):
         self.k = max(1, k or _env_int("RETRIEVAL_USDA_K", DEFAULT_USDA_K))
         self.timeout = timeout or _env_float("FDC_TIMEOUT", DEFAULT_FDC_TIMEOUT)
 
-    def retrieve(self, query: str, k: int | None = None) -> list[RetrievedChunk]:
+    def retrieve(
+        self,
+        query: str,
+        k: int | None = None,
+        *,
+        include: Sequence[str] | None = None,
+        exclude: Sequence[str] | None = None,
+    ) -> list[RetrievedChunk]:
+        """With `include`, each ingredient is looked up on its own ("chicken",
+        then "rice"): searching "chicken rice" together finds mixed products
+        like baby food. Without it, the question's useful words are searched.
+        `exclude` doesn't apply to single foods.
+        """
         query = _check_query(query)
         k = max(1, k or self.k)
-        foods = self._search(usda_query(query), k).get("foods") or []
+        searches = list(include[:k]) if include else [usda_query(query)]
+        per_search = -(-k // len(searches))  # k / searches, rounded up
+        foods, seen = [], set()
+        for words in searches:
+            taken = 0
+            # Ask for a few extra, since baby food results are skipped.
+            for food in self._search(words, per_search + 3).get("foods") or []:
+                if len(foods) >= k or taken >= per_search:
+                    break
+                if "fdcId" not in food or food["fdcId"] in seen or _is_baby_food(food):
+                    continue
+                seen.add(food["fdcId"])
+                foods.append(food)
+                taken += 1
 
         return [
             RetrievedChunk(
@@ -330,8 +401,7 @@ class UsdaNutritionRetriever(BaseRetriever):
                 score=float(food.get("score") or 0.0),
                 link=f"https://fdc.nal.usda.gov/food-details/{food['fdcId']}/nutrients",
             )
-            for food in foods[:k]
-            if "fdcId" in food
+            for food in foods
         ]
 
     def status(self) -> str:
@@ -380,15 +450,22 @@ class CompositeRetriever(BaseRetriever):
         self.retrievers = list(retrievers)
         self.last_errors: list[str] = []
 
-    def retrieve(self, query: str, k: int | None = None) -> list[RetrievedChunk]:
-        """`k` is per source, not total."""
+    def retrieve(
+        self,
+        query: str,
+        k: int | None = None,
+        *,
+        include: Sequence[str] | None = None,
+        exclude: Sequence[str] | None = None,
+    ) -> list[RetrievedChunk]:
+        """`k` is per source, not total. `include`/`exclude` go to every source."""
         query = _check_query(query)
         chunks: list[RetrievedChunk] = []
         errors: list[str] = []
 
         for retriever in self.retrievers:
             try:
-                chunks.extend(retriever.retrieve(query, k))
+                chunks.extend(retriever.retrieve(query, k, include=include, exclude=exclude))
             except RetrievalError as exc:
                 errors.append(f"{type(retriever).__name__}: {exc}")
 
