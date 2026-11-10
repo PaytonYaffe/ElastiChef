@@ -39,6 +39,7 @@ class FakeRetriever(BaseRetriever):
     def retrieve(self, query, k=None, *, include=None, exclude=None, bias_vector=None, user_id=None):
         self.queries = getattr(self, "queries", []) + [query]
         self.filters.append((include, exclude))
+        self.k = k
         self.bias, self.user_id = bias_vector, user_id
         if self.error:
             raise self.error
@@ -163,6 +164,14 @@ def test_taste_steers_only_open_questions():
 
     assert open_q.bias == [1.0, 0.0]
     assert specific.bias is None
+
+
+def test_k_reaches_the_search():
+    retriever = FakeRetriever()
+
+    answer("q", retriever=retriever, generator=RecordingGenerator(), extractor=FakeExtractor(), k=3)
+
+    assert retriever.k == 3
 
 
 def test_user_id_reaches_the_search():

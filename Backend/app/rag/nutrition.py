@@ -181,6 +181,7 @@ class NutritionService:
         self.usda = usda or UsdaNutritionRetriever()
         self._session_factory = session_factory
         self.foods = cache or UsdaFoodCache()
+        self._own_sessions = None
         self._results: OrderedDict[int, NutritionBreakdown] = OrderedDict()
         self._max_cached = max_cached_recipes
         self._lock = threading.Lock()
@@ -188,6 +189,14 @@ class NutritionService:
     @property
     def generator(self) -> BaseGenerator:
         return self._generator or get_generator()
+
+    def _sessions(self):
+        """One database connection pool, made on first use (several requests share it)."""
+        if self._own_sessions is None:
+            with self._lock:
+                if self._own_sessions is None:
+                    self._own_sessions = default_sessionmaker()
+        return self._own_sessions
 
     def breakdown(self, recipe_id: int) -> NutritionBreakdown:
         """The breakdown for one recipe. Reused if asked again (saves Gemini quota)."""
@@ -226,7 +235,7 @@ class NutritionService:
             if self._session_factory is not None:
                 row = self._session_factory().execute(sql, {"id": recipe_id}).first()
             else:
-                with default_sessionmaker()() as session:
+                with self._sessions()() as session:
                     row = session.execute(sql, {"id": recipe_id}).first()
         except SQLAlchemyError as exc:
             raise NutritionError(f"Could not load recipe {recipe_id}: {exc}") from exc

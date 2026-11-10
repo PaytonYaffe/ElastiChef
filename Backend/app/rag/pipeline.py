@@ -43,6 +43,7 @@ def answer(
     always_exclude: list[str] | None = None,
     taste_vector: list[float] | None = None,
     user_id: int | None = None,
+    k: int | None = None,
 ) -> Answer:
     """Answer `question` using only the passages the retriever finds.
 
@@ -52,6 +53,7 @@ def answer(
     told us before they avoid or dislike; `taste_vector` nudges open-ended questions
     ("what's for dinner?") toward recipes like the ones they saved; `user_id` lets
     their own private recipes be found (everyone else's never are).
+    `k`: how many passages per source (recipes, USDA); None = the retriever's default.
     """
     found = _find_ingredients(question, extractor)
     exclude = list(found.exclude)
@@ -67,7 +69,7 @@ def answer(
     if user_id is not None:
         extra["user_id"] = user_id
     chunks = (retriever or get_retriever()).retrieve(
-        found.search_text or question, include=include or None, exclude=exclude or None, **extra)
+        found.search_text or question, k, include=include or None, exclude=exclude or None, **extra)
     context = "\n\n".join(part for part in (user_context, _filter_note(exclude)) if part) or None
     text = (generator or get_generator()).generate(
         question, [c.text for c in chunks], context=context)

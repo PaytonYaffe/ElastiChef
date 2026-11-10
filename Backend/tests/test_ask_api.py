@@ -36,8 +36,7 @@ def test_logged_out_answer_has_no_goals(client, fake_answer):
     assert resp.status_code == 200
     body = resp.get_json()
     assert body["answer"] == "Try [1]."
-    assert body["sources"] == [{"n": 1, "source": "recipe", "id": 7, "title": "Chicken And Rice",
-                                "link": "http://www.cookbooks.com/Recipe-Details.aspx?id=7"}]
+    assert "sources" not in body   # the frontend gets recipe JSON instead of links
     assert body["ingredients"] == {"include": ["chicken", "rice"], "exclude": ["garlic", "garlic powder"]}
     assert body["goals_used"] == []
     assert fake_answer[0]["user_context"] is None
@@ -99,59 +98,100 @@ def _recipe(session, title, owner_id=None):
     return recipe.id
 
 
-def _answer_with(monkeypatch, ids):
+def _answer_with(monkeypatch, ids, usda_after=None):
+    """Fake pipeline whose passages are these recipes (plus a USDA food after `usda_after` of them)."""
     sources = [RetrievedChunk("recipe", rid, f"R{rid}", "text", 0.3) for rid in ids]
-    monkeypatch.setattr("app.routes.llm.answer",
-                        lambda question, **kw: Answer(text="Try these.", sources=sources))
+    if usda_after is not None:
+        sources.insert(usda_after, RetrievedChunk("usda", 171477, "Chicken breast", "USDA...", 800.0))
+    calls = []
+
+    def fake(question, **kw):
+        calls.append(kw)
+        return Answer(text="Try these.", sources=sources)
+
+    monkeypatch.setattr("app.routes.llm.answer", fake)
+    return calls
 
 
 class _Nutrition:
-    def __init__(self, error=None):
-        self.asked, self.error = [], error
+    """Fake nutrition service. `fail` = recipe ids whose breakdown raises (e.g. Gemini busy)."""
+
+    def __init__(self, fail=()):
+        self.asked, self.fail = [], set(fail)
 
     def breakdown(self, recipe_id):
         from app.rag.nutrition import NutritionBreakdown
 
         self.asked.append(recipe_id)
-        if self.error:
-            raise self.error
+        if recipe_id in self.fail:
+            raise GenerationError("overloaded")
         return NutritionBreakdown(recipe_id=recipe_id, title="x", servings_estimate=4,
-                                  totals={"calories": 2000, "protein_g": 160.0},
-                                  per_serving={"calories": 500, "protein_g": 40.0})
+                                  totals={"calories": 2000, "protein_g": 160.0, "fat_g": 80.0},
+                                  per_serving={"calories": 500, "protein_g": 40.0, "fat_g": 20.0})
 
 
-def test_recipes_come_back_as_cards_with_nutrition_on_the_top_one(client, session, monkeypatch):
-    first, second = _recipe(session, "Chicken Rice"), _recipe(session, "Rice Bowl")
-    _answer_with(monkeypatch, [first, second])
+def test_top_three_recipes_come_back_as_json_with_nutrition(client, session, monkeypatch):
+    ids = [_recipe(session, f"Recipe {i}") for i in range(3)]
+    calls = _answer_with(monkeypatch, ids)
     nutrition = _Nutrition()
     monkeypatch.setattr("app.routes.llm.get_nutrition_service", lambda: nutrition)
 
-    cards = client.post("/api/ask", json={"question": "chicken and rice"}).get_json()["recipes"]
+    body = client.post("/api/ask", json={"question": "I want eggs"}).get_json()
 
-    assert [c["id"] for c in cards] == [first, second]
-    top, other = cards
-    assert top["title"] == "Chicken Rice"
+    assert calls[0]["k"] == 3   # the pipeline is asked for 3 recipes
+    cards = body["recipes"]
+    assert [c["id"] for c in cards] == ids
+    assert [c["n"] for c in cards] == [1, 2, 3]   # [1] in the answer = first recipe
+    top = cards[0]
+    assert top["title"] == "Recipe 0"
     assert top["ingredients"] == ["2 c. rice", "1 lb. chicken"]
     assert top["directions"] == ["Cook rice.", "Add chicken."]
     assert top["link"] == "http://www.example.com/r"
     assert (top["calories"], top["protein"], top["servings"]) == (500, 40.0, 4)  # per serving
-    assert top["nutrition_estimated"] is True
+    assert top["nutrition"] == {"estimated": True, "servings_estimate": 4,
+                                "per_serving": {"calories": 500, "protein_g": 40.0, "fat_g": 20.0},
+                                "totals": {"calories": 2000, "protein_g": 160.0, "fat_g": 80.0}}
     assert top["description"] is None and top["category"] is None
-    assert (other["calories"], other["protein"], other["nutrition_estimated"]) == (None, None, False)
-    assert nutrition.asked == [first]  # 1 extra Gemini request, not one per card
+    assert all(c["nutrition"] is not None for c in cards)
+    assert sorted(nutrition.asked) == sorted(ids)   # every card gets nutrition
+    assert "sources" not in body
 
 
-def test_busy_gemini_still_returns_the_cards(client, session, monkeypatch):
+def test_at_most_three_recipes_and_no_usda_entries(client, session, monkeypatch):
+    ids = [_recipe(session, f"Recipe {i}") for i in range(4)]
+    _answer_with(monkeypatch, ids, usda_after=2)   # passages: R0, R1, USDA, R2, R3
+    monkeypatch.setattr("app.routes.llm.get_nutrition_service", lambda: _Nutrition())
+
+    cards = client.post("/api/ask", json={"question": "q"}).get_json()["recipes"]
+
+    assert [c["id"] for c in cards] == ids[:3]
+    assert [c["n"] for c in cards] == [1, 2, 4]   # numbers still match the answer's citations
+
+
+def test_one_busy_nutrition_call_only_blanks_that_recipe(client, session, monkeypatch):
+    ids = [_recipe(session, f"Recipe {i}") for i in range(3)]
+    _answer_with(monkeypatch, ids)
+    monkeypatch.setattr("app.routes.llm.get_nutrition_service", lambda: _Nutrition(fail=[ids[1]]))
+
+    resp = client.post("/api/ask", json={"question": "q"})
+
+    assert resp.status_code == 200
+    first, busy, third = resp.get_json()["recipes"]
+    assert first["nutrition"] is not None and third["nutrition"] is not None
+    assert busy["nutrition"] is None and busy["calories"] is None and busy["servings"] is None
+    assert busy["ingredients"] == ["2 c. rice", "1 lb. chicken"]   # the recipe itself is still there
+
+
+def test_busy_gemini_still_returns_the_recipes(client, session, monkeypatch):
     rid = _recipe(session, "Chicken Rice")
     _answer_with(monkeypatch, [rid])
-    monkeypatch.setattr("app.routes.llm.get_nutrition_service",
-                        lambda: _Nutrition(error=GenerationError("overloaded")))
+    monkeypatch.setattr("app.routes.llm.get_nutrition_service", lambda: _Nutrition(fail=[rid]))
 
     resp = client.post("/api/ask", json={"question": "chicken"})
 
     assert resp.status_code == 200
     card = resp.get_json()["recipes"][0]
-    assert card["title"] == "Chicken Rice" and card["calories"] is None
+    assert card["title"] == "Chicken Rice" and card["calories"] is None and card["nutrition"] is None
 
 
 def test_cards_never_include_someone_elses_private_recipe(make_client, session, monkeypatch):

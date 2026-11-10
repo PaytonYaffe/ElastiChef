@@ -151,18 +151,31 @@ Request:
 ```json
 { "question": "high-protein dinner with chicken and rice, no garlic" }
 ```
-Response (`sources[n-1]` is citation `[n]`; `link` is `null` when a recipe has none; `goals_used` is `[]` when logged out):
+Response: the answer plus the **top 3 recipes as JSON**, best first. Each recipe's `n` is its citation number, so `[1]` in the answer is the recipe with `"n": 1`. `calories`/`protein` are **per serving** (estimates from the nutrition breakdown below); `nutrition` has all nutrients, or is `null` if it couldn't be worked out (e.g. Gemini busy). USDA facts help Gemini write the answer but aren't returned. `link` is `null` when a recipe has none; `goals_used` is `[]` when logged out.
 ```json
 {
-  "answer": "Try Fast Chicken And Rice [1] ... chicken breast has 31 g protein per 100 g [5].",
-  "sources": [
-    { "n": 1, "source": "recipe", "id": 42, "title": "Fast Chicken And Rice", "link": "http://..." },
-    { "n": 5, "source": "usda", "id": 171477, "title": "Chicken breast...", "link": "https://fdc.nal.usda.gov/food-details/171477/nutrients" }
+  "answer": "Here are dinner recipes featuring chicken and rice: ... Rice With Chicken Or Turkey And Cheese [1] ...",
+  "recipes": [
+    {
+      "n": 1, "id": 102102, "title": "Rice With Chicken Or Turkey And Cheese",
+      "description": null, "category": null,
+      "ingredients": ["1 onion, chopped", "1 1/2 c. diced chicken or turkey", "..."],
+      "directions": ["Measure fat into pan and heat over medium heat.", "..."],
+      "link": "http://www.cookbooks.com/Recipe-Details.aspx?id=178341",
+      "servings": 6, "calories": 449, "protein": 40.0,
+      "nutrition": { "estimated": true, "servings_estimate": 6,
+                     "per_serving": { "calories": 449, "protein_g": 40.0, "...": "..." },
+                     "totals": { "...": "..." } }
+    },
+    { "n": 2, "...": "..." },
+    { "n": 3, "...": "..." }
   ],
-  "ingredients": { "include": ["chicken", "rice"], "exclude": ["garlic", "garlic powder", "..."] },
-  "goals_used": [ { "name": "protein", "value": 120, "progress": 70, "date": "2026-10-20" } ]
+  "ingredients": { "include": ["chicken", "rice"], "exclude": [] },
+  "goals_used": [ { "name": "protein", "value": 120, "progress": 70, "date": "2026-10-20" } ],
+  "memory": { "used_favorites": false }
 }
 ```
+Each question uses 1 Gemini request for the answer, plus 1 per recipe whose nutrition hasn't been worked out yet (done at the same time, and remembered until the server restarts).
 Errors return `{ "error": "..." }` with `400` (bad question), `429` (Gemini rate-limited), or `502`/`503` (search or model unavailable).
 
 **Ingredient vocabulary (one-time setup).** Ingredient matching uses the ~4.7k ingredient names that appear in at least 100 recipes. Their vectors are saved outside the repo (`~/.cache/elastichef/ingredient_vectors.npz`). Build them once after loading recipes, from `Backend/` (a few minutes on a CPU):
