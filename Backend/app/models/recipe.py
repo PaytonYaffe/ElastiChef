@@ -8,6 +8,10 @@ from pgvector.sqlalchemy import Vector
 
 class Recipe(db.Model):
     __tablename__ = "recipes"
+    __table_args__ = (
+        db.Index("ix_recipes_title_trgm", "title", postgresql_using="gin",
+                 postgresql_ops={"title": "gin_trgm_ops"}),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
     owner_id = user_fk(nullable=True, index=True)
