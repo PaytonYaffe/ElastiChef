@@ -127,6 +127,42 @@ def test_expansion_errs_toward_leaving_more_out():
     assert set(extractor().extract("no butter").exclude) == {"butter", "peanut butter"}
 
 
+# --- lasting preferences (remembered) vs one-off "no" --------------------------
+
+
+@pytest.mark.parametrize("message, avoid, dislike", [
+    ("I'm allergic to almonds", ["almonds"], []),
+    ("I have a nut allergy, any snacks?", ["nuts"], []),
+    ("I can't eat eggs", ["eggs"], []),
+    ("I hate garlic", [], ["garlic"]),
+    ("I don't like garlic", [], ["garlic"]),
+    ("I never eat chicken", [], ["chicken"]),
+])
+def test_lasting_preferences_are_flagged_to_remember(message, avoid, dislike):
+    found = extractor().extract(message)
+
+    assert found.remember_avoid == avoid
+    assert found.remember_dislike == dislike
+    for name in avoid + dislike:
+        assert name in found.exclude  # and excluded this time too
+
+
+@pytest.mark.parametrize("message", ["chicken but no garlic", "a nut free dessert", "rice without eggs"])
+def test_one_off_no_is_not_remembered(message):
+    found = extractor().extract(message)
+
+    assert found.exclude  # still excluded for this question
+    assert found.remember_avoid == [] and found.remember_dislike == []
+
+
+def test_remembered_names_are_not_expanded():
+    """Remember "eggs"; it's expanded to egg, egg whites... each time it's used."""
+    found = extractor().extract("I'm allergic to eggs")
+
+    assert found.remember_avoid == ["eggs"]
+    assert set(found.exclude) == {"eggs", "egg", "egg whites"}
+
+
 def test_search_text_drops_what_is_excluded():
     """So "allergic to eggs" doesn't make recipe search look for egg-like recipes."""
     found = extractor().extract("I'm allergic to eggs, any dessert ideas?")

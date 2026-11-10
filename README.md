@@ -151,18 +151,31 @@ Request:
 ```json
 { "question": "high-protein dinner with chicken and rice, no garlic" }
 ```
-Response (`sources[n-1]` is citation `[n]`; `link` is `null` when a recipe has none; `goals_used` is `[]` when logged out):
+Response: the answer plus the **top 3 recipes as JSON**, best first. Each recipe's `n` is its citation number, so `[1]` in the answer is the recipe with `"n": 1`. `calories`/`protein` are **per serving** (estimates from the nutrition breakdown below); `nutrition` has all nutrients, or is `null` if it couldn't be worked out (e.g. Gemini busy). USDA facts help Gemini write the answer but aren't returned. `link` is `null` when a recipe has none; `goals_used` is `[]` when logged out.
 ```json
 {
-  "answer": "Try Fast Chicken And Rice [1] ... chicken breast has 31 g protein per 100 g [5].",
-  "sources": [
-    { "n": 1, "source": "recipe", "id": 42, "title": "Fast Chicken And Rice", "link": "http://..." },
-    { "n": 5, "source": "usda", "id": 171477, "title": "Chicken breast...", "link": "https://fdc.nal.usda.gov/food-details/171477/nutrients" }
+  "answer": "Here are dinner recipes featuring chicken and rice: ... Rice With Chicken Or Turkey And Cheese [1] ...",
+  "recipes": [
+    {
+      "n": 1, "id": 102102, "title": "Rice With Chicken Or Turkey And Cheese",
+      "description": null, "category": null,
+      "ingredients": ["1 onion, chopped", "1 1/2 c. diced chicken or turkey", "..."],
+      "directions": ["Measure fat into pan and heat over medium heat.", "..."],
+      "link": "http://www.cookbooks.com/Recipe-Details.aspx?id=178341",
+      "servings": 6, "calories": 449, "protein": 40.0,
+      "nutrition": { "estimated": true, "servings_estimate": 6,
+                     "per_serving": { "calories": 449, "protein_g": 40.0, "...": "..." },
+                     "totals": { "...": "..." } }
+    },
+    { "n": 2, "...": "..." },
+    { "n": 3, "...": "..." }
   ],
-  "ingredients": { "include": ["chicken", "rice"], "exclude": ["garlic", "garlic powder", "..."] },
-  "goals_used": [ { "name": "protein", "value": 120, "progress": 70, "date": "2026-10-20" } ]
+  "ingredients": { "include": ["chicken", "rice"], "exclude": [] },
+  "goals_used": [ { "name": "protein", "value": 120, "progress": 70, "date": "2026-10-20" } ],
+  "memory": { "used_favorites": false }
 }
 ```
+Each question uses 1 Gemini request for the answer, plus 1 per recipe whose nutrition hasn't been worked out yet (done at the same time, and remembered until the server restarts).
 Errors return `{ "error": "..." }` with `400` (bad question), `429` (Gemini rate-limited), or `502`/`503` (search or model unavailable).
 
 **Ingredient vocabulary (one-time setup).** Ingredient matching uses the ~4.7k ingredient names that appear in at least 100 recipes. Their vectors are saved outside the repo (`~/.cache/elastichef/ingredient_vectors.npz`). Build them once after loading recipes, from `Backend/` (a few minutes on a CPU):
@@ -172,9 +185,40 @@ python -m app.rag.ingredients "chicken and rice but no garlic"   # try a message
 ```
 If you skip this, the first question builds it instead (and is slow).
 
-**Limits.** "No X" works on recipes' cleaned ingredient lists. It can't see hidden ingredients (egg inside mayonnaise) or categories ("dairy-free", "vegan"), so **never present results as allergy-safe**. "No" carries across commas ("no peanuts, almonds") but stops at the end of a sentence. Recipes have no nutrition data yet, so Gemini uses goals to choose and frame suggestions, not to promise numbers.
+**Limits.** "No X" works on recipes' cleaned ingredient lists. It can't see hidden ingredients (egg inside mayonnaise) or categories ("dairy-free", "vegan"), so **never present results as allergy-safe**. "No" carries across commas ("no peanuts, almonds") but stops at the end of a sentence. USDA results are filtered by food name only. Gemini uses goals to choose and frame suggestions; for real numbers, see the nutrition breakdown below.
 
 To try Gemini on its own, from `Backend/` (uses 3 Gemini requests): `python -m tests.demo_generator`
+
+### Chatbot memory
+For logged-in users (guests too), `/api/ask` uses what we know about them (`app/memory.py`):
+- **Favorites.** The user's recipe book. Its average vector is their "taste", which nudges open-ended questions ("what's for dinner?") toward similar recipes (`RETRIEVAL_TASTE_WEIGHT`, default 0.3). Questions that name ingredients aren't nudged. The `/api/ask` response adds `"memory": {"used_favorites": true/false}`.
+- **Goals.** Today's progress toward their daily goals (see "Asking questions" above).
+
+```
+GET /api/recommendations?k=5   (login required) -> {"recipes": [{"id", "title", "link", "distance"}], "based_on": <saved count>}
+```
+Recommendations are the recipes closest to the user's taste, minus ones they saved and recipes with the same name. They use no Gemini quota.
+
+**Coming next:**
+- **Remembered preferences.** "I'm allergic to peanuts" / "I hate mushrooms" are already detected and left out of *that* answer, but not yet remembered for later ones. That needs a table for user preferences (requested from Jacob, since the schema is his area). Once it exists, they'll apply to every later answer and to recommendations.
+- **Eating history,** once `/api/meals` exists, will feed into the taste the same way.
+
+### Nutrition breakdown
+`GET /api/recipes/<id>/nutrition` estimates what each ingredient line adds (`app/rag/nutrition.py`):
+1. Each cleaned ingredient name, and each raw line's own words ("evaporated milk"), is looked up in USDA. The top few foods per search, with nutrients per 100 g, are cached in `~/.cache/elastichef/usda_foods_v2.json` (outside the repo), so each is looked up once ever.
+2. Gemini reads each raw line ("1 c. firmly packed brown sugar") and returns, as structured JSON, which food it is and how many **grams**, plus an estimated number of servings. It does no math.
+3. Python computes each line's calories, protein, fat, carbs, fiber, sugars and sodium (grams ÷ 100 × per-100 g), the totals, and per-serving values.
+
+```json
+{"recipe_id": 1, "title": "No-Bake Nut Cookies", "estimated": true, "servings_estimate": 12,
+ "ingredients": [{"line": "1 c. firmly packed brown sugar", "ingredient": "brown sugar",
+   "usda_food": "Sugars, brown", "usda_link": "https://fdc.nal.usda.gov/food-details/.../nutrients",
+   "grams": 220.0, "calories": 836, "protein_g": 0.3, "fat_g": 0.0, "carbs_g": 215.8,
+   "fiber_g": "...", "sugars_g": "...", "sodium_mg": "...", "note": "Assumed 1 cup packed brown sugar = 220 g."}],
+ "totals": {"calories": 2165, "...": "..."}, "per_serving": {"calories": 180, "...": "..."},
+ "unmatched": ["salt to taste"]}
+```
+The first request for a recipe uses **1 Gemini request** plus USDA lookups for ingredients not seen before; repeats are free until the server restarts. Lines with no amount ("salt to taste") are listed in `unmatched`, never guessed. Someone else's private recipe answers `404`. **Everything is an estimate:** Gemini's gram conversions, USDA's generic foods, the serving count (it can vary between runs), and dataset lines that lost their fractions ("12 cup" that was "1/2 cup").
 
 ## Running tests
 From `Backend/`, with the virtual environment active:

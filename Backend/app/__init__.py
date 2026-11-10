@@ -44,6 +44,12 @@ def create_app():
     from app.routes.recipes import bp as recipes_bp
     app.register_blueprint(recipes_bp)
 
+    from app.routes.nutrition import bp as nutrition_bp
+    app.register_blueprint(nutrition_bp)
+
+    from app.routes.recommendations import bp as recommendations_bp
+    app.register_blueprint(recommendations_bp)
+
     from app.routes.recipe_book import bp as recipe_book_bp
     app.register_blueprint(recipe_book_bp)
 

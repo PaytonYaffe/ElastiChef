@@ -260,6 +260,19 @@ def test_usda_looks_up_each_found_ingredient_on_its_own(monkeypatch):
     assert [h.source_id for h in hits] == [1, 2, 3]  # 3 wanted: 2 from the first, 1 from the second
 
 
+def test_usda_skips_foods_named_after_an_excluded_ingredient(monkeypatch):
+    """Peanut allergy: no "Peanut butter cups", even though recipe filters don't apply to USDA."""
+    retriever = UsdaNutritionRetriever(api_key="k", k=2)
+    monkeypatch.setattr(retriever, "_search", lambda query, k: {"foods": [
+        food(1, "Candies, peanut butter cups"), food(2, "Candies, milk chocolate"), food(3, "Peanuts, roasted"),
+        food(4, "Cookies, sugar"),
+    ]})
+
+    hits = retriever.retrieve("dessert", exclude=["peanuts", "peanut butter"])
+
+    assert [h.title for h in hits] == ["Candies, milk chocolate", "Cookies, sugar"]
+
+
 def test_usda_skips_baby_food(monkeypatch):
     retriever = UsdaNutritionRetriever(api_key="k", k=2)
     monkeypatch.setattr(retriever, "_search", lambda query, k: {"foods": [

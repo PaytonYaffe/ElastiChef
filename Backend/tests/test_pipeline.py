@@ -27,15 +27,20 @@ class FakeExtractor:
             raise self.error
         return self.result
 
+    def expand_exclusions(self, names):
+        return [n for name in names for n in (name, name + " powder")]
+
 
 class FakeRetriever(BaseRetriever):
     def __init__(self, chunks=CHUNKS, error=None):
         self.chunks, self.error = chunks, error
         self.filters = []
 
-    def retrieve(self, query, k=None, *, include=None, exclude=None):
+    def retrieve(self, query, k=None, *, include=None, exclude=None, bias_vector=None, user_id=None):
         self.queries = getattr(self, "queries", []) + [query]
         self.filters.append((include, exclude))
+        self.k = k
+        self.bias, self.user_id = bias_vector, user_id
         if self.error:
             raise self.error
         return list(self.chunks)
@@ -124,6 +129,67 @@ def test_gemini_is_told_what_was_filtered_out_and_the_goals():
     assert context.startswith("protein: 50 left")
     assert "leave out any whose ingredient list includes: eggs, egg." in context
     assert "check labels" in context
+
+
+# --- memory -------------------------------------------------------------------
+
+
+def test_remembered_exclusions_are_expanded_and_added():
+    retriever = FakeRetriever()
+
+    result = answer("dinner", retriever=retriever, generator=RecordingGenerator(),
+                    extractor=FakeExtractor(exclude=["garlic"]), always_exclude=["nuts"])
+
+    assert retriever.filters == [(None, ["garlic", "nuts", "nuts powder"])]
+    assert result.exclude == ["garlic", "nuts", "nuts powder"]
+
+
+def test_a_remembered_exclusion_beats_an_include():
+    """Allergic to nuts, then asks for "nuts and rice": nuts stay out."""
+    retriever = FakeRetriever()
+
+    answer("nuts and rice", retriever=retriever, generator=RecordingGenerator(),
+           extractor=FakeExtractor(include=["nuts", "rice"]), always_exclude=["nuts"])
+
+    assert retriever.filters == [(["rice"], ["nuts", "nuts powder"])]
+
+
+def test_taste_steers_only_open_questions():
+    open_q, specific = FakeRetriever(), FakeRetriever()
+
+    answer("what's for dinner?", retriever=open_q, generator=RecordingGenerator(),
+           extractor=FakeExtractor(), taste_vector=[1.0, 0.0])
+    answer("chicken and rice", retriever=specific, generator=RecordingGenerator(),
+           extractor=FakeExtractor(include=["chicken", "rice"]), taste_vector=[1.0, 0.0])
+
+    assert open_q.bias == [1.0, 0.0]
+    assert specific.bias is None
+
+
+def test_k_reaches_the_search():
+    retriever = FakeRetriever()
+
+    answer("q", retriever=retriever, generator=RecordingGenerator(), extractor=FakeExtractor(), k=3)
+
+    assert retriever.k == 3
+
+
+def test_user_id_reaches_the_search():
+    retriever = FakeRetriever()
+
+    answer("q", retriever=retriever, generator=RecordingGenerator(), extractor=FakeExtractor(), user_id=7)
+
+    assert retriever.user_id == 7
+
+
+def test_lasting_preferences_come_back_in_the_answer():
+    found = FakeExtractor(exclude=["eggs"])
+    found.result.remember_avoid = ["eggs"]
+
+    result = answer("I'm allergic to eggs", retriever=FakeRetriever(), generator=RecordingGenerator(),
+                    extractor=found)
+
+    assert result.remember_avoid == ["eggs"] and result.remember_dislike == []
 
 
 def test_extraction_failure_answers_without_filters():

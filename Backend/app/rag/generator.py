@@ -6,6 +6,7 @@ Needs GEMINI_API_KEY in .env.
 
 from __future__ import annotations
 
+import json
 import os
 import threading
 import time
@@ -20,6 +21,8 @@ DEFAULT_MAX_RETRIES = 3
 DEFAULT_BACKOFF_SECONDS = 2.0
 
 API_KEY_VARS = ("GEMINI_API_KEY", "GOOGLE_API_KEY")
+# Worth retrying: 429 = too many requests, 503 = Google's servers are busy.
+RETRY_CODES = (429, 503)
 
 # The rules Gemini follows. This is what stops it from making things up.
 SYSTEM_INSTRUCTION = """\
@@ -68,6 +71,10 @@ class BaseGenerator:
 
     def generate(self, question: str, chunks: Sequence[str], context: str | None = None) -> str:
         """Answer `question` using only `chunks`. `context` is optional info about the user."""
+        raise NotImplementedError
+
+    def generate_json(self, system: str, prompt: str, schema: dict) -> dict:
+        """Return JSON following `schema`. Optional: only needed for structured tasks."""
         raise NotImplementedError
 
     def status(self) -> str:
@@ -129,30 +136,55 @@ class GeminiGenerator(BaseGenerator):
         if not question:
             raise GenerationError("Cannot generate an answer for an empty question.")
 
-        client = self._load()
-        from google.genai import errors, types
+        from google.genai import types
 
         config = types.GenerateContentConfig(
             system_instruction=SYSTEM_INSTRUCTION,
             temperature=self.temperature,
             max_output_tokens=self.max_output_tokens,
         )
+        return self._call(build_prompt(question, chunks, context), config)
+
+    def generate_json(self, system: str, prompt: str, schema: dict) -> dict:
+        """Ask Gemini for JSON that follows `schema` (a JSON Schema). Returns it parsed.
+
+        Used for structured tasks like reading ingredient lines, not for chat answers.
+        """
+        from google.genai import types
+
+        config = types.GenerateContentConfig(
+            system_instruction=system,
+            temperature=0.0,  # same input -> same output, as far as possible
+            max_output_tokens=max(self.max_output_tokens, 4096),
+            response_mime_type="application/json",
+            response_json_schema=schema,
+        )
+        text = self._call(prompt, config)
+        try:
+            return json.loads(text)
+        except ValueError as exc:
+            raise GenerationError(f"Gemini returned invalid JSON: {exc}") from exc
+
+    def _call(self, contents: str, config) -> str:
+        """One Gemini request, retried when Google is busy. Returns the text."""
+        client = self._load()
+        from google.genai import errors
 
         last_error: Exception | None = None
         for attempt in range(self.max_retries):
             try:
                 response = client.models.generate_content(
                     model=self._model_name,
-                    contents=build_prompt(question, chunks, context),
+                    contents=contents,
                     config=config,
                 )
             except errors.APIError as exc:
-                if getattr(exc, "code", None) != 429:
+                if getattr(exc, "code", None) not in RETRY_CODES:
                     raise GenerationError(
                         f"Gemini call to {self._model_name!r} failed "
                         f"({getattr(exc, 'code', 'no code')}): {exc}"
                     ) from exc
-                # Too many requests: wait (2s, 4s, 8s...) and try again.
+                # Too many requests or overloaded: wait (2s, 4s, 8s...) and try again.
                 last_error = exc
                 if attempt < self.max_retries - 1:
                     time.sleep(DEFAULT_BACKOFF_SECONDS * (2**attempt))
@@ -172,6 +204,12 @@ class GeminiGenerator(BaseGenerator):
                 )
             return text
 
+        if getattr(last_error, "code", None) != 429:
+            # Still overloaded (503) after every retry: not a quota problem.
+            raise GenerationError(
+                f"Gemini {self._model_name!r} was overloaded for {self.max_retries} attempts "
+                f"(Google says this is usually temporary). Last error: {last_error}"
+            ) from last_error
         raise RateLimited(
             f"Gemini rate-limited {self._model_name!r} after {self.max_retries} attempts. "
             f"Free-tier limits are per-project and reset at midnight Pacific; see "
