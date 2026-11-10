@@ -16,6 +16,7 @@ from app.rag.generator import (
     BaseGenerator,
     GeminiGenerator,
     GenerationError,
+    RateLimited,
     GeneratorUnavailable,
     build_prompt,
     get_generator,
@@ -87,6 +88,58 @@ def test_no_chunks_is_not_an_error():
 
     assert "no context passages" in prompt
     assert "q" in prompt
+
+
+class _FakeModels:
+    """Stands in for Gemini's client.models: raises the given errors, then answers."""
+
+    def __init__(self, codes, text="ok"):
+        self.codes, self.text, self.calls = list(codes), text, 0
+
+    def generate_content(self, **kwargs):
+        from google.genai import errors
+
+        self.calls += 1
+        if self.codes:
+            code = self.codes.pop(0)
+            raise errors.APIError(code, {"error": {"code": code, "message": "busy"}})
+        return type("Response", (), {"text": self.text})()
+
+
+def _with_fake_client(monkeypatch, models):
+    gen = GeminiGenerator(max_retries=3)
+    monkeypatch.setattr(gen, "_load", lambda: type("Client", (), {"models": models})())
+    monkeypatch.setattr("app.rag.generator.time.sleep", lambda seconds: None)
+    return gen
+
+
+def test_overloaded_503_is_retried(monkeypatch):
+    models = _FakeModels([503, 503])
+    gen = _with_fake_client(monkeypatch, models)
+
+    assert gen.generate("q", CHUNKS) == "ok"
+    assert models.calls == 3
+
+
+def test_still_overloaded_is_a_generation_error_not_a_rate_limit(monkeypatch):
+    gen = _with_fake_client(monkeypatch, _FakeModels([503, 503, 503]))
+
+    with pytest.raises(GenerationError, match="overloaded") as info:
+        gen.generate("q", CHUNKS)
+    assert not isinstance(info.value, RateLimited)
+
+
+def test_generate_json_parses_the_answer(monkeypatch):
+    gen = _with_fake_client(monkeypatch, _FakeModels([], text='{"lines": [], "servings": 2}'))
+
+    assert gen.generate_json("system", "prompt", {"type": "object"}) == {"lines": [], "servings": 2}
+
+
+def test_generate_json_rejects_broken_json(monkeypatch):
+    gen = _with_fake_client(monkeypatch, _FakeModels([], text="not json"))
+
+    with pytest.raises(GenerationError, match="invalid JSON"):
+        gen.generate_json("system", "prompt", {"type": "object"})
 
 
 def test_user_context_goes_before_the_question():

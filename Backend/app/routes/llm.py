@@ -3,12 +3,14 @@
     POST /api/ask   {"question": "..."}
         ->  {"answer": "...", "sources": [...],
              "ingredients": {"include": [...], "exclude": [...]},
-             "goals_used": [goal, ...]}
+             "goals_used": [goal, ...],
+             "memory": {"used_favorites": bool}}
 
 Runs the full RAG pipeline (`app.rag.answer`): ingredients named in the question
 filter the recipes ("no garlic" leaves out garlic recipes), then pgvector recipe
 search plus a USDA FoodData Central lookup, then Gemini. If the user is logged
-in, their daily goals (e.g. protein left today) are passed to Gemini too.
+in (guests too), it also uses what we know about them (app/memory.py): their
+daily goals and their saved recipes' taste.
 
 `app.rag` loads torch and the Gemini SDK on first use, not on import, so the
 app still starts on a machine without them or without GEMINI_API_KEY; only this
@@ -23,6 +25,7 @@ from flask_login import current_user
 from sqlalchemy import select
 
 from app.extensions import db
+from app.memory import Memory, load_memory
 from app.models.user import UserGoal
 from app.rag import (
     EmbeddingError,
@@ -72,9 +75,12 @@ def ask():
         return jsonify(error=f"'question' must be at most {MAX_QUESTION_CHARS} characters."), 400
 
     goals = _todays_goals()
+    memory = load_memory(current_user.id) if current_user.is_authenticated else Memory()
+    context = "\n\n".join(p for p in (_goals_context(goals), memory.context()) if p) or None
 
     try:
-        result = answer(question, user_context=_goals_context(goals))
+        result = answer(question, user_context=context, taste_vector=memory.taste_vector,
+                        user_id=current_user.id if current_user.is_authenticated else None)
     except (RetrievalError, EmbeddingError):
         # Database down, embedding model missing, or every source failed.
         current_app.logger.exception("Retrieval failed for /api/ask")
@@ -98,4 +104,5 @@ def ask():
         sources=sources,
         ingredients={"include": result.include, "exclude": result.exclude},
         goals_used=goals,
+        memory={"used_favorites": memory.taste_vector is not None},
     )

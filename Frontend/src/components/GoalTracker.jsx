@@ -24,7 +24,7 @@ export default function GoalTracker() {
   const protPct = Math.min(100, Math.round((consumed.protein / goals.protein) * 100))
 
   return (
-    <section className="card">
+    <section className="card goal-tracker-card">
       <h2>Daily Goal Tracker</h2>
 
       <div className="goal-row">
@@ -81,8 +81,10 @@ export default function GoalTracker() {
           value={entry.protein}
           onChange={(e) => setEntry((en) => ({ ...en, protein: e.target.value }))}
         />
-        <button type="submit">Log meal</button>
-        <button type="button" className="secondary" onClick={resetDay}>Reset day</button>
+        <div className="entry-actions">
+          <button type="submit">Log meal</button>
+          <button type="button" className="secondary" onClick={resetDay}>Reset day</button>
+        </div>
       </form>
     </section>
   )

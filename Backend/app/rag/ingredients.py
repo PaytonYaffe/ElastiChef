@@ -47,10 +47,18 @@ STOPWORDS = frozenset("""
     want what whats which with would you your about any good ideas idea meal
     meals dinner lunch breakfast snack dessert quick easy healthy high low
     left leftover over only cook eat need
+    don dont doesn t cannot s
 """.split())
 
 # A word like these just before an ingredient means "leave it out".
-NEGATIONS = frozenset("no without not except avoid allergic allergy hate exclude skip".split())
+NEGATIONS = frozenset(
+    "no without not except avoid allergic allergy allergies intolerant intolerance "
+    "hate dislike never exclude skip".split())
+# Some of them say something lasting about the person, worth remembering:
+# "I'm allergic to nuts" -> always avoid; "I hate mushrooms" -> dislike.
+# A one-off "no garlic" / "without eggs" is only for this question.
+LASTING_AVOID = frozenset("allergic allergy allergies intolerant intolerance".split())
+LASTING_DISLIKE = frozenset("hate dislike never".split())
 # "nut free" / "dairy free": the negation comes right after the ingredient.
 NEGATIONS_AFTER = frozenset({"free"})
 # These end a "no ..." list: in "no eggs but chicken", chicken is wanted.
@@ -75,6 +83,10 @@ class Extraction:
     include: list[str] = field(default_factory=list)
     exclude: list[str] = field(default_factory=list)
     search_text: str = ""
+    # Lasting preferences said in the message, worth remembering for this user
+    # (not expanded: "nuts", not every nut name). See LASTING_AVOID / LASTING_DISLIKE.
+    remember_avoid: list[str] = field(default_factory=list)
+    remember_dislike: list[str] = field(default_factory=list)
 
 
 def _singular(word: str) -> str:
@@ -170,25 +182,31 @@ class IngredientExtractor:
             taken.update(range(start, end))
             found.append((start, end, self._names[best[k]], self._negated(words, start, end)))
 
-        include, exclude = [], []
-        for _start, _end, name, excluded in sorted(found):
-            target = exclude if excluded else include
-            if name not in target:
-                target.append(name)
+        include, exclude, avoid, dislike = [], [], [], []
+        for _start, _end, name, kind in sorted(found, key=lambda f: f[0]):
+            targets = [include] if kind is None else [exclude]
+            if kind == "avoid":
+                targets.append(avoid)
+            elif kind == "dislike":
+                targets.append(dislike)
+            for target in targets:
+                if name not in target:
+                    target.append(name)
         exclude = self.expand_exclusions(exclude)
         include = [name for name in include if name not in exclude]
         return Extraction(include=include, exclude=exclude,
-                          search_text=self._without_exclusions(words, found))
+                          search_text=self._without_exclusions(words, found),
+                          remember_avoid=avoid, remember_dislike=dislike)
 
     @staticmethod
     def _without_exclusions(words: list[str], found) -> str:
         """The message minus excluded ingredients and the "no" words. "" if nothing was excluded."""
-        dropped = {p for start, end, _name, excluded in found if excluded for p in range(start, end)}
+        dropped = {p for start, end, _name, kind in found if kind for p in range(start, end)}
         if not dropped:
             return ""
         kept = [w for i, w in enumerate(words)
                 if i not in dropped and w not in NEGATIONS and w not in NEGATIONS_AFTER
-                and w not in SENTENCE_ENDS]
+                and w not in SENTENCE_ENDS and w not in ("allergy", "allergies", "intolerance")]
         return " ".join(kept)
 
     def expand_exclusions(self, names: Sequence[str]) -> list[str]:
@@ -208,15 +226,29 @@ class IngredientExtractor:
         return expanded
 
     @staticmethod
-    def _negated(words: list[str], start: int, end: int) -> bool:
-        if end < len(words) and words[end] in NEGATIONS_AFTER:
-            return True
+    def _negated(words: list[str], start: int, end: int) -> str | None:
+        """None if the ingredient is wanted. Otherwise how it's excluded:
+        "once" (just this question), "avoid" (allergy) or "dislike" (lasting)."""
+        after = words[end] if end < len(words) else ""
+        if after in ("allergy", "allergies", "intolerance"):   # "peanut allergy"
+            return "avoid"
+        if after in NEGATIONS_AFTER:                            # "nut free"
+            return "once"
+        before = " ".join(words[max(0, start - 4):start])
+        if re.search(r"\b(can t|cannot|can not) eat$", before):
+            return "avoid"
+        if re.search(r"\b(don t|doesn t|dont|do not|does not) (like|eat)$", before):
+            return "dislike"
         for word in reversed(words[max(0, start - NEGATION_WINDOW):start]):
             if word in RESETS or word in SENTENCE_ENDS:
-                return False
+                return None
             if word in NEGATIONS:
-                return True
-        return False
+                if word in LASTING_AVOID:
+                    return "avoid"
+                if word in LASTING_DISLIKE:
+                    return "dislike"
+                return "once"
+        return None
 
     def build(self) -> int:
         """Embed the vocabulary and save it to `vectors_path`. Returns its size."""
