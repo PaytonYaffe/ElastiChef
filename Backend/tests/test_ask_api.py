@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.rag import RateLimited, RetrievedChunk
+from app.rag import GenerationError, RateLimited, RetrievedChunk
 from app.rag.pipeline import Answer
 
 pytestmark = pytest.mark.db
@@ -83,6 +83,85 @@ def test_empty_question_is_rejected_before_the_pipeline(client, fake_answer):
 
     assert resp.status_code == 400
     assert fake_answer == []
+
+
+# --- recipe cards for the frontend (RecipeCard) ---------------------------------
+
+
+def _recipe(session, title, owner_id=None):
+    from app.models.recipe import Recipe
+
+    recipe = Recipe(title=title, ingredients='["2 c. rice", "1 lb. chicken"]',
+                    directions='["Cook rice.", "Add chicken."]', link="www.example.com/r",
+                    owner_id=owner_id)
+    session.add(recipe)
+    session.commit()
+    return recipe.id
+
+
+def _answer_with(monkeypatch, ids):
+    sources = [RetrievedChunk("recipe", rid, f"R{rid}", "text", 0.3) for rid in ids]
+    monkeypatch.setattr("app.routes.llm.answer",
+                        lambda question, **kw: Answer(text="Try these.", sources=sources))
+
+
+class _Nutrition:
+    def __init__(self, error=None):
+        self.asked, self.error = [], error
+
+    def breakdown(self, recipe_id):
+        from app.rag.nutrition import NutritionBreakdown
+
+        self.asked.append(recipe_id)
+        if self.error:
+            raise self.error
+        return NutritionBreakdown(recipe_id=recipe_id, title="x", servings_estimate=4,
+                                  totals={"calories": 2000, "protein_g": 160.0},
+                                  per_serving={"calories": 500, "protein_g": 40.0})
+
+
+def test_recipes_come_back_as_cards_with_nutrition_on_the_top_one(client, session, monkeypatch):
+    first, second = _recipe(session, "Chicken Rice"), _recipe(session, "Rice Bowl")
+    _answer_with(monkeypatch, [first, second])
+    nutrition = _Nutrition()
+    monkeypatch.setattr("app.routes.llm.get_nutrition_service", lambda: nutrition)
+
+    cards = client.post("/api/ask", json={"question": "chicken and rice"}).get_json()["recipes"]
+
+    assert [c["id"] for c in cards] == [first, second]
+    top, other = cards
+    assert top["title"] == "Chicken Rice"
+    assert top["ingredients"] == ["2 c. rice", "1 lb. chicken"]
+    assert top["directions"] == ["Cook rice.", "Add chicken."]
+    assert top["link"] == "http://www.example.com/r"
+    assert (top["calories"], top["protein"], top["servings"]) == (500, 40.0, 4)  # per serving
+    assert top["nutrition_estimated"] is True
+    assert top["description"] is None and top["category"] is None
+    assert (other["calories"], other["protein"], other["nutrition_estimated"]) == (None, None, False)
+    assert nutrition.asked == [first]  # 1 extra Gemini request, not one per card
+
+
+def test_busy_gemini_still_returns_the_cards(client, session, monkeypatch):
+    rid = _recipe(session, "Chicken Rice")
+    _answer_with(monkeypatch, [rid])
+    monkeypatch.setattr("app.routes.llm.get_nutrition_service",
+                        lambda: _Nutrition(error=GenerationError("overloaded")))
+
+    resp = client.post("/api/ask", json={"question": "chicken"})
+
+    assert resp.status_code == 200
+    card = resp.get_json()["recipes"][0]
+    assert card["title"] == "Chicken Rice" and card["calories"] is None
+
+
+def test_cards_never_include_someone_elses_private_recipe(make_client, session, monkeypatch):
+    alice, bob = make_client("alice"), make_client("bob")
+    secret = _recipe(session, "Alice's Secret", owner_id=alice.user_id)
+    _answer_with(monkeypatch, [secret])
+    monkeypatch.setattr("app.routes.llm.get_nutrition_service", lambda: _Nutrition())
+
+    assert bob.post("/api/ask", json={"question": "q"}).get_json()["recipes"] == []
+    assert [c["id"] for c in alice.post("/api/ask", json={"question": "q"}).get_json()["recipes"]] == [secret]
 
 
 def test_rate_limit_is_a_429(client, monkeypatch):

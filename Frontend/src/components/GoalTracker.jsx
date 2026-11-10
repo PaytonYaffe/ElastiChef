@@ -2,22 +2,31 @@ import { useState } from 'react'
 
 const DEFAULT_GOALS = { calories: 2000, protein: 120 }
 
-export default function GoalTracker() {
+export default function GoalTracker({ loggedMeals = [], onRemoveMeal, onResetMeals }) {
   const [goals, setGoals] = useState(DEFAULT_GOALS)
-  const [consumed, setConsumed] = useState({ calories: 0, protein: 0 })
+  const [manualConsumed, setManualConsumed] = useState({ calories: 0, protein: 0 })
   const [entry, setEntry] = useState({ calories: '', protein: '' })
+
+  const consumed = loggedMeals.reduce(
+    (totals, meal) => ({
+      calories: totals.calories + (Number(meal.calories) || 0),
+      protein: totals.protein + (Number(meal.protein) || 0),
+    }),
+    manualConsumed,
+  )
 
   function addEntry(e) {
     e.preventDefault()
     const cal = Number(entry.calories) || 0
     const prot = Number(entry.protein) || 0
     if (cal === 0 && prot === 0) return
-    setConsumed((c) => ({ calories: c.calories + cal, protein: c.protein + prot }))
+    setManualConsumed((c) => ({ calories: c.calories + cal, protein: c.protein + prot }))
     setEntry({ calories: '', protein: '' })
   }
 
   function resetDay() {
-    setConsumed({ calories: 0, protein: 0 })
+    setManualConsumed({ calories: 0, protein: 0 })
+    onResetMeals?.()
   }
 
   const calPct = Math.min(100, Math.round((consumed.calories / goals.calories) * 100))
@@ -86,6 +95,37 @@ export default function GoalTracker() {
           <button type="button" className="secondary" onClick={resetDay}>Reset day</button>
         </div>
       </form>
+
+      <div className="meal-log" aria-live="polite">
+        <div className="meal-log-head">
+          <h3>Today's recipe log</h3>
+          <span className="muted">{loggedMeals.length} logged</span>
+        </div>
+
+        {loggedMeals.length === 0 ? (
+          <p className="muted">Recipes added from the chat will appear here.</p>
+        ) : (
+          <ul className="meal-list">
+            {loggedMeals.map((meal) => (
+              <li className="meal-item" key={meal.id}>
+                <span className="meal-name">
+                  <strong>{meal.name}</strong>
+                  <small>{meal.mealType}</small>
+                </span>
+                <span className="meal-nums">{meal.calories} cal · {meal.protein}g</span>
+                <button
+                  type="button"
+                  className="icon-btn danger"
+                  aria-label={`Remove ${meal.name} from log`}
+                  onClick={() => onRemoveMeal?.(meal.id)}
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   )
 }

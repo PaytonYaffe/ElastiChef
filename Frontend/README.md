@@ -25,6 +25,17 @@ later).
 3. Open the app in your browser at the URL printed in the terminal (usually
    [http://localhost:5173](http://localhost:5173)).
 
+## Testing the chat recipe log
+
+The meal backend does not need to exist yet. Log in (or continue as a guest), enter
+`/test-add-meal` in the Recipe Assistant, and submit it. The frontend injects the dummy
+JSON in `src/testRecipeData.js` and randomly displays one recipe from the test pool. Click
+**Add to log**, edit or confirm the calories and protein, then click **Confirm and add** to update the
+totals and add the recipe to **Today's recipe log**.
+
+This test command never calls `/api/ask` or `/api/meals`. Refreshing the page clears the
+frontend-only log.
+
 ## Other commands
 
 - `npm run build` — build a production bundle into `dist/`.

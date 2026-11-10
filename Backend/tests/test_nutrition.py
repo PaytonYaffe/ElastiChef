@@ -10,7 +10,13 @@ import json
 import pytest
 
 from app.rag.generator import BaseGenerator, GenerationError, RateLimited
-from app.rag.nutrition import NutritionService, RecipeNotFound, UsdaFoodCache, search_words
+from app.rag.nutrition import (
+    NutritionService,
+    RecipeNotFound,
+    UsdaFoodCache,
+    search_words,
+    stated_servings,
+)
 
 BROWN_SUGAR = {"fdcId": 1, "description": "Sugars, brown", "foodNutrients": [
     {"nutrientId": 1008, "unitName": "KCAL", "value": 380},
@@ -72,8 +78,10 @@ class FakeSession:
     def first(self):
         if self.row is None:
             return None
-        title, ingredients, names = self.row
-        return type("Row", (), {"title": title, "ingredients": ingredients, "canonical_ingredients": names})
+        title, ingredients, names, *rest = self.row
+        directions = rest[0] if rest else '["Mix."]'
+        return type("Row", (), {"title": title, "ingredients": ingredients, "directions": directions,
+                                "canonical_ingredients": names})
 
 
 def service(tmp_path, answer=GOOD_ANSWER, row=RECIPE, usda=None):
@@ -198,6 +206,28 @@ def test_line_words_are_searched_too(tmp_path):
     svc.breakdown(7)
 
     assert usda.searched == ["milk", "evaporated milk"]
+
+
+@pytest.mark.parametrize("title, directions, servings", [
+    ("Rice", ["Cook.", "Makes 6 servings, about 3/4 cup each."], 6),
+    ("Stew", ["Serves 4-6."], 4),          # a range: the smaller number
+    ("Pie", ["Yield: 8"], 8),
+    ("Soup", ["Yields 10 portions."], 10),
+    ("Salad (4 servings)", ["Toss."], 4),
+    ("Toast", ["Toast the bread."], None),
+])
+def test_stated_servings(title, directions, servings):
+    assert stated_servings(title, directions) == servings
+
+
+def test_recipe_stated_servings_beat_geminis_guess(tmp_path):
+    """Gemini only sees the ingredient lines; it guessed 4 for a recipe that says 6."""
+    row = (*RECIPE, '["Mix well.", "Makes 6 servings."]')
+
+    result = service(tmp_path, row=row).breakdown(42)   # GOOD_ANSWER guesses 4
+
+    assert result.servings_estimate == 6
+    assert result.per_serving["calories"] == 173  # 1036.76 / 6
 
 
 def test_unknown_recipe(tmp_path):

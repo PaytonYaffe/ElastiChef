@@ -196,12 +196,16 @@ class NutritionService:
                 self._results.move_to_end(recipe_id)
                 return self._results[recipe_id]
 
-        title, lines, names = self._load_recipe(recipe_id)
+        title, lines, names, directions = self._load_recipe(recipe_id)
         # Search both the cleaned names ("milk") and each line's own words
         # ("evaporated milk"): the cleaned names often lose the detail that matters.
         searches = list(dict.fromkeys(names + [t for t in map(search_words, lines) if t]))
         foods = self._foods_for(searches)
         parsed = self._parse_lines(lines, foods) if lines else {"lines": [], "servings": None}
+        # The recipe's own "Makes 6 servings" beats Gemini's guess from the ingredients.
+        stated = stated_servings(title, directions)
+        if stated:
+            parsed = {**parsed, "servings": stated}
         result = self._compute(recipe_id, title, lines, foods, parsed)
 
         with self._lock:
@@ -214,7 +218,7 @@ class NutritionService:
 
     def _load_recipe(self, recipe_id: int):
         sql = text("""
-            SELECT r.title, r.ingredients, m.canonical_ingredients
+            SELECT r.title, r.ingredients, r.directions, m.canonical_ingredients
             FROM recipes r LEFT JOIN recipe_metadata m ON m.recipe_id = r.id
             WHERE r.id = :id
         """)
@@ -228,7 +232,8 @@ class NutritionService:
             raise NutritionError(f"Could not load recipe {recipe_id}: {exc}") from exc
         if row is None:
             raise RecipeNotFound(f"No recipe with id {recipe_id}.")
-        return row.title, _as_lines(row.ingredients), list(row.canonical_ingredients or [])
+        return (row.title, _as_lines(row.ingredients), list(row.canonical_ingredients or []),
+                _as_lines(getattr(row, "directions", "") or ""))
 
     def _foods_for(self, names: list[str]) -> list[dict]:
         """Several USDA candidates per ingredient name (from the cache when possible), no duplicates.
@@ -316,6 +321,27 @@ _LINE_FILLER = frozenset("""
     drained peeled finely coarsely thinly cut into about or and of to taste for optional
     bite size sized each plus more few
 """.split())
+
+
+_SERVINGS = re.compile(
+    r"\b(?:makes|serves|yields?|servings?):?\s+(?:about\s+)?(\d{1,3})(?:\s*(?:-|to)\s*(\d{1,3}))?"
+    r"(?:\s+(?:servings|portions|people|persons))?\b|\b(\d{1,3})\s+servings\b",
+    re.IGNORECASE,
+)
+
+
+def stated_servings(title: str, directions: list[str]) -> int | None:
+    """Servings the recipe itself states ("Makes 6 servings", "Serves 4-6"), or None.
+
+    For a range, the smaller number (bigger, safer portions). Ignores silly values.
+    """
+    for text_ in [title, *directions]:
+        match = _SERVINGS.search(text_ or "")
+        if match:
+            number = int(match.group(1) or match.group(3))
+            if 1 <= number <= 100:
+                return number
+    return None
 
 
 def search_words(line: str) -> str:
