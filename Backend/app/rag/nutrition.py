@@ -4,8 +4,13 @@
 
 How it works:
   1. Load the recipe's raw ingredient lines and cleaned ingredient names.
-  2. Look up each cleaned name in USDA: its top few foods, with nutrients per
-     100 g. Cached in a file, so each ingredient is looked up only once, ever.
+  2. Find each ingredient's USDA food, with nutrients per 100 g:
+       * first in the local `ingredient_nutrients` table (filled by
+         DataLoading/load_usda_nutrients.py), which also has portion weights
+         like "1 tbsp = 14.2 g";
+       * only for cleaned names missing from that table, the USDA API (its top
+         few foods, cached in a file so each name is looked up once, ever).
+     If the table is empty (not loaded yet), everything comes from the API.
   3. Gemini reads each raw line and picks which of those foods it is, and how
      many grams the amount is. It does no math.
   4. Python computes each line's contribution: grams / 100 x per-100 g values.
@@ -44,6 +49,7 @@ DEFAULT_CACHE_PATH = Path.home() / ".cache" / "elastichef" / "usda_foods_v2.json
 CANDIDATES_PER_INGREDIENT = 5
 NUTRIENTS = ("calories", "protein_g", "fat_g", "carbs_g", "fiber_g", "sugars_g", "sodium_mg")
 MAX_GRAMS = 10_000  # more than 10 kg for one line is a misread, not a recipe
+PORTIONS_SHOWN = 4  # portion weights per food shown to Gemini (keeps the prompt short)
 
 SYSTEM = """\
 You read recipe ingredient lines and convert each amount to grams.
@@ -57,7 +63,9 @@ For each numbered ingredient line, return:
     or null if the line gives no amount ("salt to taste") or you can't tell.
   * note: a short note on any assumption you made, or null.
 
-Use common kitchen conversions, for example: 1 cup flour = 125 g, 1 cup sugar = 200 g,
+Some foods list USDA portion weights after a semicolon, like "1 tbsp = 14.2 g".
+When the line's unit is one of those, use that weight. Otherwise use common kitchen
+conversions, for example: 1 cup flour = 125 g, 1 cup sugar = 200 g,
 1 cup brown sugar (packed) = 220 g, 1 cup milk or water = 240 g, 1 tbsp butter = 14 g,
 1 large egg = 50 g, 1 oz = 28 g, 1 lb = 454 g. "c." is cup, "T." or "Tbsp." is
 tablespoon, "t." or "tsp." is teaspoon, "pkg." is package (use the size on the line).
@@ -165,6 +173,54 @@ class UsdaFoodCache:
         return self._data
 
 
+_LOCAL_SQL = text("""
+    SELECT canonical_ingredient, fdc_id, fdc_description, energy_kcal, protein_g, fat_g,
+           carbs_g, fiber_g, sugars_g, sodium_mg, portions
+    FROM ingredient_nutrients WHERE canonical_ingredient = ANY(:names)
+""")
+
+
+class LocalFoods:
+    """USDA foods from the local `ingredient_nutrients` table: one food per cleaned name.
+
+    `find(names)` returns {name: food} for the names in the table, or None when
+    the table can't be used (empty, missing, or the database is down), so the
+    caller falls back to the USDA API.
+    """
+
+    def __init__(self, sessions: Callable[[], Callable[[], Session]] | None = None) -> None:
+        self._sessions = sessions or default_sessionmaker
+        self._maker = None
+        self._lock = threading.Lock()
+
+    def find(self, names: list[str]) -> dict[str, dict] | None:
+        if not names:
+            return {}
+        try:
+            with self._lock:
+                if self._maker is None:
+                    self._maker = self._sessions()
+            with self._maker() as session:
+                if not session.execute(text("SELECT EXISTS (SELECT 1 FROM ingredient_nutrients)")).scalar():
+                    return None  # not loaded yet
+                rows = session.execute(_LOCAL_SQL, {"names": list(names)}).mappings().all()
+        except (SQLAlchemyError, RetrievalError):
+            return None
+        return {row["canonical_ingredient"]: local_food(row) for row in rows}
+
+
+def local_food(row) -> dict:
+    """An ingredient_nutrients row as a food candidate (same shape as the API's)."""
+    nutrients = {"calories": row["energy_kcal"]}
+    nutrients.update({key: row[key] for key in NUTRIENTS if key != "calories"})
+    return {
+        "fdc_id": int(row["fdc_id"]),
+        "description": row["fdc_description"],
+        "nutrients": {k: v for k, v in nutrients.items() if v is not None},
+        "portions": list(row["portions"] or []),
+    }
+
+
 class NutritionService:
     """Makes nutrition breakdowns for recipes."""
 
@@ -175,12 +231,14 @@ class NutritionService:
         *,
         session_factory: Callable[[], Session] | None = None,
         cache: UsdaFoodCache | None = None,
+        local: LocalFoods | None = None,
         max_cached_recipes: int = 256,
     ) -> None:
         self._generator = generator
         self.usda = usda or UsdaNutritionRetriever()
         self._session_factory = session_factory
         self.foods = cache or UsdaFoodCache()
+        self.local = local or LocalFoods()
         self._own_sessions = None
         self._results: OrderedDict[int, NutritionBreakdown] = OrderedDict()
         self._max_cached = max_cached_recipes
@@ -208,8 +266,8 @@ class NutritionService:
         title, lines, names, directions = self._load_recipe(recipe_id)
         # Search both the cleaned names ("milk") and each line's own words
         # ("evaporated milk"): the cleaned names often lose the detail that matters.
-        searches = list(dict.fromkeys(names + [t for t in map(search_words, lines) if t]))
-        foods = self._foods_for(searches)
+        line_words = [t for t in map(search_words, lines) if t]
+        foods = self._foods_for(list(dict.fromkeys(names + line_words)), api_names=set(names))
         parsed = self._parse_lines(lines, foods) if lines else {"lines": [], "servings": None}
         # The recipe's own "Makes 6 servings" beats Gemini's guess from the ingredients.
         stated = stated_servings(title, directions)
@@ -244,35 +302,53 @@ class NutritionService:
         return (row.title, _as_lines(row.ingredients), list(row.canonical_ingredients or []),
                 _as_lines(getattr(row, "directions", "") or ""))
 
-    def _foods_for(self, names: list[str]) -> list[dict]:
-        """Several USDA candidates per ingredient name (from the cache when possible), no duplicates.
+    def _foods_for(self, names: list[str], api_names: set[str] | None = None) -> list[dict]:
+        """USDA food candidates for these names, no duplicates.
+
+        Names in the local table get its one food (with portion weights). The rest
+        go to the USDA API (several candidates each, cached in a file), but only if
+        they're in `api_names` (the recipe's cleaned names); a line's own words
+        ("evaporated milk") are only looked up locally. With no usable local table,
+        every name goes to the API.
 
         Gemini then picks the right candidate for each line, e.g. "1/2 c. evaporated
-        milk" -> "Milk, canned, evaporated" rather than USDA's top hit for "milk".
+        milk" -> an evaporated milk rather than plain "milk".
         """
+        local = self.local.find(names)
         foods, seen = [], set()
         for name in names:
-            known, candidates = self.foods.get(name)
-            if not known:
-                try:
-                    found = self.usda.find_foods(name, CANDIDATES_PER_INGREDIENT)
-                except RetrievalError:
-                    continue  # USDA down or rate-limited: skip, and don't remember the miss
-                candidates = [{
-                    "fdc_id": int(f["fdcId"]),
-                    "description": f.get("description", ""),
-                    "nutrients": food_nutrients(f),
-                } for f in found]
-                self.foods.put(name, candidates)
+            if local is not None and name in local:
+                candidates = [local[name]]
+            elif local is not None and api_names is not None and name not in api_names:
+                continue  # a line's words, not in the table: not worth an API call
+            else:
+                candidates = self._api_foods(name)
             for food in candidates or []:
                 if food["fdc_id"] not in seen:
                     seen.add(food["fdc_id"])
                     foods.append({**food, "ingredient": name})
         return foods
 
+    def _api_foods(self, name: str) -> list[dict] | None:
+        """USDA API candidates for one name, from the file cache when possible."""
+        known, candidates = self.foods.get(name)
+        if not known:
+            try:
+                found = self.usda.find_foods(name, CANDIDATES_PER_INGREDIENT)
+            except RetrievalError:
+                return None  # USDA down or rate-limited: skip, and don't remember the miss
+            candidates = [{
+                "fdc_id": int(f["fdcId"]),
+                "description": f.get("description", ""),
+                "nutrients": food_nutrients(f),
+            } for f in found]
+            self.foods.put(name, candidates)
+        return candidates
+
     def _parse_lines(self, lines: list[str], foods: list[dict]) -> dict:
         food_list = "\n".join(
-            f"{i}. {f['description']} (for \"{f['ingredient']}\")" for i, f in enumerate(foods, start=1)
+            f"{i}. {f['description']} (for \"{f['ingredient']}\"{_portions_text(f)})"
+            for i, f in enumerate(foods, start=1)
         ) or "(no foods found)"
         line_list = "\n".join(f"{i}. {line}" for i, line in enumerate(lines, start=1))
         prompt = f"Ingredient lines:\n{line_list}\n\nFood list:\n{food_list}"
@@ -357,6 +433,18 @@ def search_words(line: str) -> str:
     """A raw line's food words: "1/2 c. broken nuts (pecans)" -> "nuts pecans"."""
     words = re.findall(r"[a-z]+", line.lower())
     return " ".join(w for w in words if w not in _LINE_FILLER and len(w) > 1)
+
+
+def _portions_text(food: dict) -> str:
+    """'; 1 tbsp = 14.2 g, 1 cup = 227 g' for a food with portion weights, else ''."""
+    parts = []
+    for p in (food.get("portions") or [])[:PORTIONS_SHOWN]:
+        try:
+            amount, unit, grams = float(p["amount"]), str(p["unit"]), float(p["grams"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        parts.append(f"{amount:g} {unit} = {grams:g} g")
+    return "; " + ", ".join(parts) if parts else ""
 
 
 def _round(key: str, value: float) -> float:

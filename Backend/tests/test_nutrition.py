@@ -84,10 +84,25 @@ class FakeSession:
                                 "canonical_ingredients": names})
 
 
-def service(tmp_path, answer=GOOD_ANSWER, row=RECIPE, usda=None):
+class FakeLocal:
+    """Stands in for the ingredient_nutrients table. `foods=None` = table not loaded."""
+
+    def __init__(self, foods=None):
+        self.foods, self.asked = foods, []
+
+    def find(self, names):
+        self.asked.append(list(names))
+        if self.foods is None:
+            return None
+        return {n: self.foods[n] for n in names if n in self.foods}
+
+
+def service(tmp_path, answer=GOOD_ANSWER, row=RECIPE, usda=None, local=None):
+    """By default no local table, so foods come from the (fake) USDA API."""
     return NutritionService(FakeGemini(answer), usda or FakeUsda(),
                             session_factory=lambda: FakeSession(row),
-                            cache=UsdaFoodCache(tmp_path / "foods.json"))
+                            cache=UsdaFoodCache(tmp_path / "foods.json"),
+                            local=local or FakeLocal())
 
 
 def test_each_line_gets_its_own_contribution(tmp_path):
@@ -201,11 +216,105 @@ def test_line_words_are_searched_too(tmp_path):
     svc = NutritionService(FakeGemini(GOOD_ANSWER), usda,
                            session_factory=lambda: FakeSession(
                                ("Fudge", '["1/2 c. evaporated milk"]', ["milk"])),
-                           cache=UsdaFoodCache(tmp_path / "foods.json"))
+                           cache=UsdaFoodCache(tmp_path / "foods.json"), local=FakeLocal())
 
     svc.breakdown(7)
 
     assert usda.searched == ["milk", "evaporated milk"]
+
+
+# --- the local ingredient_nutrients table -------------------------------------------
+
+LOCAL_SUGAR = {"fdc_id": 11, "description": "Sugars, brown", "portions": [],
+               "nutrients": {"calories": 380, "protein_g": 0.1, "carbs_g": 98}}
+LOCAL_BUTTER = {"fdc_id": 12, "description": "Butter, salted",
+                "nutrients": {"calories": 717, "fat_g": 81, "sodium_mg": 643},
+                "portions": [{"unit": "tbsp", "grams": 14.2, "amount": 1.0},
+                             {"unit": "stick", "grams": 113.0, "amount": 1.0}]}
+
+
+def test_local_table_foods_are_used_without_calling_usda(tmp_path):
+    usda = FakeUsda()
+    local = FakeLocal({"brown sugar": LOCAL_SUGAR, "butter": LOCAL_BUTTER, "salt": LOCAL_SUGAR})
+    svc = service(tmp_path, usda=usda, local=local)
+
+    result = svc.breakdown(42)
+
+    assert usda.searched == []
+    sugar, butter, _ = result.ingredients
+    assert sugar.usda_food == "Sugars, brown" and sugar.calories == 836   # 380 * 2.2
+    assert butter.fat_g == 22.7 and "/12/" in butter.usda_link           # 81 * 0.28, fdc 12
+
+
+def test_gemini_sees_the_tables_portion_weights(tmp_path):
+    svc = service(tmp_path, local=FakeLocal({"brown sugar": LOCAL_SUGAR, "butter": LOCAL_BUTTER}))
+
+    svc.breakdown(42)
+
+    prompt = svc.generator.prompts[0]
+    assert '1. Sugars, brown (for "brown sugar")' in prompt   # no portions listed
+    assert '2. Butter, salted (for "butter"; 1 tbsp = 14.2 g, 1 stick = 113 g)' in prompt
+
+
+def test_names_missing_from_the_table_fall_back_to_usda(tmp_path):
+    """"butter" is in the table; "brown sugar" and "salt" are not, so only they hit the API."""
+    usda = FakeUsda()
+    svc = service(tmp_path, usda=usda, local=FakeLocal({"butter": LOCAL_BUTTER}))
+
+    result = svc.breakdown(42)
+
+    assert usda.searched == ["brown sugar", "salt"]
+    assert result.ingredients[0].usda_food == "Sugars, brown"   # from the API (fdc 1)
+    prompt = svc.generator.prompts[0]
+    assert '2. Butter, salted (for "butter"; 1 tbsp = 14.2 g' in prompt   # from the table
+
+
+def test_a_lines_own_words_only_use_the_table(tmp_path):
+    """"evaporated milk" (from the line) is found locally; the API is never asked for it."""
+    usda = FakeUsda()
+    evaporated = {"fdc_id": 13, "description": "Milk, evaporated", "portions": [],
+                  "nutrients": {"calories": 107}}
+    svc = NutritionService(FakeGemini(GOOD_ANSWER), usda,
+                           session_factory=lambda: FakeSession(
+                               ("Fudge", '["1/2 c. evaporated milk", "1 c. walnut halves"]', ["milk"])),
+                           cache=UsdaFoodCache(tmp_path / "foods.json"),
+                           local=FakeLocal({"evaporated milk": evaporated}))
+
+    svc.breakdown(7)
+
+    assert usda.searched == ["milk"]   # a cleaned name missing locally; "walnut halves" is skipped
+    assert '"evaporated milk"' in svc.generator.prompts[0]
+
+
+@pytest.mark.db
+def test_local_foods_reads_the_real_table(session):
+    from sqlalchemy.orm import sessionmaker
+
+    from app.extensions import db
+    from app.models.nutrition import CanonicalIngredient, IngredientNutrient
+    from app.rag.nutrition import LocalFoods
+
+    local = LocalFoods(lambda: sessionmaker(bind=db.engine))
+    assert local.find(["butter"]) is None   # empty table = not loaded yet
+
+    session.add_all([CanonicalIngredient(name="butter", recipe_count=10),
+                     CanonicalIngredient(name="saffron", recipe_count=1)])
+    session.flush()
+    session.add(IngredientNutrient(
+        canonical_ingredient="butter", fdc_id=173410, fdc_description="Butter, salted",
+        data_type="SR Legacy", energy_kcal=717, protein_g=0.85, fat_g=81.1, carbs_g=0.06,
+        sodium_mg=643, portions=[{"unit": "tbsp", "grams": 14.2, "amount": 1.0}]))
+    session.commit()
+
+    found = local.find(["butter", "saffron"])
+
+    assert list(found) == ["butter"]   # saffron has no nutrient row
+    assert found["butter"] == {
+        "fdc_id": 173410, "description": "Butter, salted",
+        "nutrients": {"calories": 717, "protein_g": 0.85, "fat_g": 81.1, "carbs_g": 0.06,
+                      "sodium_mg": 643},   # fiber/sugars are null in the row: left out, not 0
+        "portions": [{"unit": "tbsp", "grams": 14.2, "amount": 1.0}],
+    }
 
 
 @pytest.mark.parametrize("title, directions, servings", [

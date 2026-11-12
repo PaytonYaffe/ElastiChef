@@ -35,7 +35,7 @@ def test_logged_out_answer_has_no_goals(client, fake_answer):
 
     assert resp.status_code == 200
     body = resp.get_json()
-    assert body["answer"] == "Try [1]."
+    assert body["answer"] == "Try."   # "[1]" is stripped: recipes come back as JSON
     assert "sources" not in body   # the frontend gets recipe JSON instead of links
     assert body["ingredients"] == {"include": ["chicken", "rice"], "exclude": ["garlic", "garlic powder"]}
     assert body["goals_used"] == []
@@ -202,6 +202,14 @@ def test_cards_never_include_someone_elses_private_recipe(make_client, session, 
 
     assert bob.post("/api/ask", json={"question": "q"}).get_json()["recipes"] == []
     assert [c["id"] for c in alice.post("/api/ask", json={"question": "q"}).get_json()["recipes"]] == [secret]
+
+
+def test_citations_are_removed_but_other_brackets_stay():
+    from app.routes.llm import _without_citations
+
+    text = "* **Eggs Benedict:** poach the eggs [1].\nOr try omelets [2, 3] (serves [two])."
+
+    assert _without_citations(text) == "* **Eggs Benedict:** poach the eggs.\nOr try omelets (serves [two])."
 
 
 def test_rate_limit_is_a_429(client, monkeypatch):
