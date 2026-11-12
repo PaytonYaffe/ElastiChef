@@ -151,10 +151,10 @@ Request:
 ```json
 { "question": "high-protein dinner with chicken and rice, no garlic" }
 ```
-Response: the answer plus the **top 3 recipes as JSON**, best first. The answer refers to recipes by name (any `[1]`-style citations are removed); each recipe's `n` is its rank among the passages Gemini saw. `calories`/`protein` are **per serving** (estimates from the nutrition breakdown below); `nutrition` has all nutrients, or is `null` if it couldn't be worked out (e.g. Gemini busy). USDA facts help Gemini write the answer but aren't returned. `link` is `null` when a recipe has none; `goals_used` is `[]` when logged out.
+Response: the answer plus the **top 3 recipes as JSON**, best first. The answer refers to recipes by name (any `[1]`-style citations are removed); each recipe's `n` is its rank among the passages Gemini saw. `calories`/`protein`/`carbs`/`fat` are **per serving** (grams for protein, carbs and fat) (estimates from the nutrition breakdown below); `nutrition` has all nutrients, or is `null` if it couldn't be worked out (e.g. Gemini busy). USDA facts help Gemini write the answer but aren't returned. `link` is `null` when a recipe has none; `goals_used` is `[]` when logged out.
 ```json
 {
-  "answer": "Here are dinner recipes featuring chicken and rice: ... Rice With Chicken Or Turkey And Cheese [1] ...",
+  "answer": "Here are dinner recipes featuring chicken and rice: ... Rice With Chicken Or Turkey And Cheese ...",
   "recipes": [
     {
       "n": 1, "id": 102102, "title": "Rice With Chicken Or Turkey And Cheese",
@@ -162,7 +162,7 @@ Response: the answer plus the **top 3 recipes as JSON**, best first. The answer 
       "ingredients": ["1 onion, chopped", "1 1/2 c. diced chicken or turkey", "..."],
       "directions": ["Measure fat into pan and heat over medium heat.", "..."],
       "link": "http://www.cookbooks.com/Recipe-Details.aspx?id=178341",
-      "servings": 6, "calories": 449, "protein": 40.0,
+      "servings": 6, "calories": 449, "protein": 40.0, "carbs": "...", "fat": "...",
       "nutrition": { "estimated": true, "servings_estimate": 6,
                      "per_serving": { "calories": 449, "protein_g": 40.0, "...": "..." },
                      "totals": { "...": "..." } }

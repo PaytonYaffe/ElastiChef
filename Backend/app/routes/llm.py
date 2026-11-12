@@ -4,7 +4,7 @@
         ->  {"answer": "...",
              "recipes": [  # the top 3, best first; "n" = passage number (answer has no [n] citations)
                  {"n", "id", "title", "description", "category", "ingredients": [...],
-                  "directions": [...], "link", "servings", "calories", "protein",
+                  "directions": [...], "link", "servings", "calories", "protein", "carbs", "fat",
                   "nutrition": {"estimated", "servings_estimate", "per_serving": {...},
                                 "totals": {...}} | null}],
              "ingredients": {"include": [...], "exclude": [...]},
@@ -133,7 +133,7 @@ def ask():
 def _recipe_cards(numbered: list[tuple[int, int]]) -> list[dict]:
     """The answer's recipes as JSON for the frontend (its RecipeCard), best first.
 
-    Each has the card fields (calories/protein per serving at the top level) plus
+    Each has the card fields (calories/protein/carbs/fat per serving at the top level) plus
     a "nutrition" object with all nutrients, or null if it couldn't be worked out.
     """
     if not numbered:
@@ -160,6 +160,8 @@ def _recipe_cards(numbered: list[tuple[int, int]]) -> list[dict]:
             "servings": None,
             "calories": None,
             "protein": None,
+            "carbs": None,
+            "fat": None,
             "nutrition": None,
         }
         breakdown = nutrition.get(recipe_id)
@@ -169,6 +171,8 @@ def _recipe_cards(numbered: list[tuple[int, int]]) -> list[dict]:
                 servings=breakdown.servings_estimate or 1,
                 calories=per_serving.get("calories"),
                 protein=per_serving.get("protein_g"),
+                carbs=per_serving.get("carbs_g"),
+                fat=per_serving.get("fat_g"),
                 nutrition={
                     "estimated": True,
                     "servings_estimate": breakdown.servings_estimate,
