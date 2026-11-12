@@ -91,20 +91,22 @@ export const setGoal = (name, value) => put(`/api/goals/${encodeURIComponent(nam
 
 //  meals 
 
-// GET /api/meals?date= -> { date, meals: [meal], totals: { calories, protein } }
+// GET /api/meals?date= -> { date, meals: [meal], totals: { calories, protein, ...nutrients } }
 // No date means today on the server's calendar (GOAL_TIMEZONE).
 export function getMeals(date) {
   return request(date ? `/api/meals?date=${encodeURIComponent(date)}` : '/api/meals')
 }
 
-// GET /api/meals/history -> { days: [{ date, calories, protein, meals }] }, oldest first
+// GET /api/meals/history -> { days: [{ date, calories, protein, ...nutrients, meals }] }, oldest first
 export function getMealHistory(days = 7, end) {
   const params = new URLSearchParams({ days: String(days) })
   if (end) params.set('end', end)
   return request(`/api/meals/history?${params}`)
 }
 
-// meal: { name, calories, protein, meal_type, recipe_id?, date? } -> created meal
+// meal: { name, calories, protein, meal_type, recipe_id?, date?, ...nutrients? } -> created meal
+// nutrients (optional, decimals allowed, null = not recorded): fat_g, carbs_g, fiber_g,
+// sugars_g, sodium_mg, saturated_fat_g, cholesterol_mg. A total is null if no meal recorded it.
 export const addMeal = (meal) => post('/api/meals', meal)
 
 export const deleteMeal = (id) => del(`/api/meals/${encodeURIComponent(id)}`)
