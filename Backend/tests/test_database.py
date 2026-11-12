@@ -727,3 +727,31 @@ def test_avoided_ingredients_filter_recipes(session):
         ~RecipeMetadata.canonical_ingredients.overlap(avoided)).order_by(RecipeMetadata.recipe_id)).all()
 
     assert allowed == [salsa.id, cookies.id]  # "peanut butter" is a different name from "peanuts"
+
+
+# --- meal log nutrients ---
+
+def test_meal_log_extra_nutrients_round_trip_and_default_to_null(session):
+    from app.models.meal import EXTRA_NUTRIENTS, MealLog
+
+    user = add_user(session, "cook")
+    full = MealLog(user_id=user.id, name="Chili", calories=600, protein_g=35, eaten_on=date(2026, 11, 11),
+                   **{n: 1.5 for n in EXTRA_NUTRIENTS})
+    bare = MealLog(user_id=user.id, name="Apple", calories=95, protein_g=0, eaten_on=date(2026, 11, 11))
+    session.add_all([full, bare])
+    session.flush()
+    session.expire_all()
+    assert all(getattr(db.session.get(MealLog, full.id), n) == 1.5 for n in EXTRA_NUTRIENTS)
+    assert all(getattr(db.session.get(MealLog, bare.id), n) is None for n in EXTRA_NUTRIENTS)
+
+
+@pytest.mark.parametrize("column", ["fat_g", "carbs_g", "fiber_g", "sugars_g", "sodium_mg",
+                                    "saturated_fat_g", "cholesterol_mg"])
+def test_meal_log_nutrients_cannot_be_negative(session, column):
+    from app.models.meal import MealLog
+
+    user = add_user(session, "cook")
+    session.add(MealLog(user_id=user.id, name="x", calories=1, protein_g=0, eaten_on=date(2026, 11, 11),
+                        **{column: -0.1}))
+    with pytest.raises(IntegrityError):
+        session.flush()
