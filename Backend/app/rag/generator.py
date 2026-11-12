@@ -6,6 +6,7 @@ Needs GEMINI_API_KEY in .env.
 
 from __future__ import annotations
 
+import json
 import os
 import threading
 import time
@@ -20,6 +21,8 @@ DEFAULT_MAX_RETRIES = 3
 DEFAULT_BACKOFF_SECONDS = 2.0
 
 API_KEY_VARS = ("GEMINI_API_KEY", "GOOGLE_API_KEY")
+# Worth retrying: 429 = too many requests, 503 = Google's servers are busy.
+RETRY_CODES = (429, 503)
 
 # The rules Gemini follows. This is what stops it from making things up.
 SYSTEM_INSTRUCTION = """\
@@ -28,8 +31,17 @@ You are a careful assistant answering questions about food, nutrition, and recip
 Answer using ONLY the numbered context passages provided. They are the entire
 world for this question.
 
-  * If the passages do not contain the answer, say so plainly and stop. Do not
-    fall back on general knowledge, and do not guess at a number.
+  * If no passage is relevant, say so plainly and stop. Do not fall back on
+    general knowledge, and do not guess at a number.
+  * If passages are relevant but don't cover every part of the question,
+    still present them and say briefly what you can't confirm.
+  * Recipe passages contain no nutrition data, so never state a recipe's
+    calories, protein, or other amounts yourself. The app shows an estimated
+    calorie and protein count with each recipe separately. Don't say that
+    nutrition information is missing; if nutrition matters to the question,
+    say the estimates shown with each recipe may not be exact.
+  * If an "About the user" section is given (such as their daily goals and
+    what is left today), use it to choose and frame suggestions.
   * Cite the passages you used by number, like [1] or [2, 3].
   * Prefer the passages' own figures and wording over paraphrase when quoting
     quantities.
@@ -59,8 +71,12 @@ class BaseGenerator:
         """The model this generator uses."""
         raise NotImplementedError
 
-    def generate(self, question: str, chunks: Sequence[str]) -> str:
-        """Answer `question` using only `chunks`."""
+    def generate(self, question: str, chunks: Sequence[str], context: str | None = None) -> str:
+        """Answer `question` using only `chunks`. `context` is optional info about the user."""
+        raise NotImplementedError
+
+    def generate_json(self, system: str, prompt: str, schema: dict) -> dict:
+        """Return JSON following `schema`. Optional: only needed for structured tasks."""
         raise NotImplementedError
 
     def status(self) -> str:
@@ -68,18 +84,20 @@ class BaseGenerator:
         return "ok"
 
 
-def build_prompt(question: str, chunks: Sequence[str]) -> str:
-    """Build the message for Gemini: numbered passages, then the question.
+def build_prompt(question: str, chunks: Sequence[str], context: str | None = None) -> str:
+    """Build the message for Gemini: numbered passages, about the user, then the question.
 
     The numbers [1], [2]... are what Gemini cites in its answer.
     No passages is fine: Gemini will then say it doesn't know.
+    `context` (e.g. the user's daily goals) is added only when given.
     """
     if not chunks:
-        context = "(no context passages were retrieved)"
+        passages = "(no context passages were retrieved)"
     else:
-        context = "\n\n".join(f"[{i}] {chunk}" for i, chunk in enumerate(chunks, start=1))
+        passages = "\n\n".join(f"[{i}] {chunk}" for i, chunk in enumerate(chunks, start=1))
 
-    return f"Context passages:\n\n{context}\n\nQuestion: {question}"
+    about = f"About the user:\n{context.strip()}\n\n" if context and context.strip() else ""
+    return f"Context passages:\n\n{passages}\n\n{about}Question: {question}"
 
 
 class GeminiGenerator(BaseGenerator):
@@ -115,35 +133,60 @@ class GeminiGenerator(BaseGenerator):
     def model_name(self) -> str:
         return self._model_name
 
-    def generate(self, question: str, chunks: Sequence[str]) -> str:
+    def generate(self, question: str, chunks: Sequence[str], context: str | None = None) -> str:
         question = question.strip()
         if not question:
             raise GenerationError("Cannot generate an answer for an empty question.")
 
-        client = self._load()
-        from google.genai import errors, types
+        from google.genai import types
 
         config = types.GenerateContentConfig(
             system_instruction=SYSTEM_INSTRUCTION,
             temperature=self.temperature,
             max_output_tokens=self.max_output_tokens,
         )
+        return self._call(build_prompt(question, chunks, context), config)
+
+    def generate_json(self, system: str, prompt: str, schema: dict) -> dict:
+        """Ask Gemini for JSON that follows `schema` (a JSON Schema). Returns it parsed.
+
+        Used for structured tasks like reading ingredient lines, not for chat answers.
+        """
+        from google.genai import types
+
+        config = types.GenerateContentConfig(
+            system_instruction=system,
+            temperature=0.0,  # same input -> same output, as far as possible
+            max_output_tokens=max(self.max_output_tokens, 4096),
+            response_mime_type="application/json",
+            response_json_schema=schema,
+        )
+        text = self._call(prompt, config)
+        try:
+            return json.loads(text)
+        except ValueError as exc:
+            raise GenerationError(f"Gemini returned invalid JSON: {exc}") from exc
+
+    def _call(self, contents: str, config) -> str:
+        """One Gemini request, retried when Google is busy. Returns the text."""
+        client = self._load()
+        from google.genai import errors
 
         last_error: Exception | None = None
         for attempt in range(self.max_retries):
             try:
                 response = client.models.generate_content(
                     model=self._model_name,
-                    contents=build_prompt(question, chunks),
+                    contents=contents,
                     config=config,
                 )
             except errors.APIError as exc:
-                if getattr(exc, "code", None) != 429:
+                if getattr(exc, "code", None) not in RETRY_CODES:
                     raise GenerationError(
                         f"Gemini call to {self._model_name!r} failed "
                         f"({getattr(exc, 'code', 'no code')}): {exc}"
                     ) from exc
-                # Too many requests: wait (2s, 4s, 8s...) and try again.
+                # Too many requests or overloaded: wait (2s, 4s, 8s...) and try again.
                 last_error = exc
                 if attempt < self.max_retries - 1:
                     time.sleep(DEFAULT_BACKOFF_SECONDS * (2**attempt))
@@ -163,6 +206,12 @@ class GeminiGenerator(BaseGenerator):
                 )
             return text
 
+        if getattr(last_error, "code", None) != 429:
+            # Still overloaded (503) after every retry: not a quota problem.
+            raise GenerationError(
+                f"Gemini {self._model_name!r} was overloaded for {self.max_retries} attempts "
+                f"(Google says this is usually temporary). Last error: {last_error}"
+            ) from last_error
         raise RateLimited(
             f"Gemini rate-limited {self._model_name!r} after {self.max_retries} attempts. "
             f"Free-tier limits are per-project and reset at midnight Pacific; see "

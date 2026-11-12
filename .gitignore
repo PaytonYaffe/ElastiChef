@@ -27,6 +27,7 @@ htmlcov/
 data/
 *.csv
 !DataLoading/canonical_pairs.csv
+!DataLoading/usda_overrides.csv
 
 # --- Model weights, if anyone points the HuggingFace cache at the repo ---
 models/

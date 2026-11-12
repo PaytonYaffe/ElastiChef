@@ -13,12 +13,13 @@ from datetime import date, timedelta
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from sqlalchemy import func, select, text
+from sqlalchemy import any_, func, select, text
 from sqlalchemy.exc import DataError, IntegrityError, StatementError
 
 from app.extensions import db
+from app.models.nutrition import NUTRIENT_COLUMNS, CanonicalIngredient, IngredientNutrient
 from app.models.recipe import Recipe, RecipeEmbedding, RecipeMetadata
-from app.models.user import RecipeBook, RecipeBookFolder, User, UserGoal
+from app.models.user import RecipeBook, RecipeBookFolder, User, UserGoal, UserIngredientPreference
 
 pytestmark = pytest.mark.db
 
@@ -435,3 +436,294 @@ def test_deleting_user_deletes_their_goals(session):
     session.execute(User.__table__.delete())
     session.expire_all()
     assert count(session, UserGoal) == 0
+
+
+# --- canonical ingredients and their USDA nutrients ---
+
+BUTTER = dict(fdc_id=173410, fdc_description="Butter, salted", data_type="SR Legacy", match_score=0.78,
+              energy_kcal=717.0, protein_g=0.85, fat_g=81.11, carbs_g=0.06, fiber_g=0.0, sugars_g=0.06,
+              sodium_mg=643.0, saturated_fat_g=51.368, cholesterol_mg=215.0,
+              portions=[{"amount": 1.0, "unit": "cup", "grams": 227.0},
+                        {"amount": 1.0, "unit": "tbsp", "grams": 14.2}])
+
+
+def add_ingredient(session, name: str, recipe_count: int = 100, **nutrients) -> CanonicalIngredient:
+    """A canonical ingredient; with nutrient values, also its ingredient_nutrients row."""
+    ingredient = CanonicalIngredient(name=name, recipe_count=recipe_count)
+    session.add(ingredient)
+    session.flush()
+    if nutrients:
+        values = {"fdc_id": 1, "fdc_description": name, "data_type": "SR Legacy", **nutrients}
+        session.add(IngredientNutrient(canonical_ingredient=name, **values))
+        session.flush()
+    return ingredient
+
+
+def test_ingredient_nutrients_round_trip(session):
+    add_ingredient(session, "butter", 502749, **BUTTER)
+    session.expire_all()  # force a real read from the database
+
+    row = db.session.get(IngredientNutrient, "butter")
+    assert row.fdc_description == "Butter, salted"
+    assert row.nutrition() == {column: BUTTER[column] for column in NUTRIENT_COLUMNS}
+    assert row.portions == BUTTER["portions"]
+    assert row.updated_at is not None
+    assert db.session.get(CanonicalIngredient, "butter").recipe_count == 502749
+
+
+def test_one_nutrient_is_one_column_read(session):
+    """The point of typed columns: a single value comes back by primary key."""
+    add_ingredient(session, "butter", **BUTTER)
+    protein = session.scalar(select(IngredientNutrient.protein_g).where(
+        IngredientNutrient.canonical_ingredient == "butter"))
+    assert protein == 0.85
+
+
+def test_grams_for_converts_household_units(session):
+    add_ingredient(session, "butter", **BUTTER)
+    butter = db.session.get(IngredientNutrient, "butter")
+    assert butter.grams_for("cup") == 227.0
+    assert butter.grams_for("Tbsp", 2) == pytest.approx(28.4)
+    assert butter.grams_for("stick") is None  # not a unit USDA lists here
+
+
+def test_unknown_nutrients_stay_null_and_portions_default_to_empty(session):
+    add_ingredient(session, "saffron", energy_kcal=310.0)
+    session.expire_all()
+    row = db.session.get(IngredientNutrient, "saffron")
+    assert row.energy_kcal == 310.0
+    assert row.fiber_g is None  # unknown, which is not the same as 0
+    assert row.portions == []
+    assert row.match_score is None
+
+
+def test_ingredient_nutrients_update_persists(session):
+    add_ingredient(session, "butter", **BUTTER)
+    row = db.session.get(IngredientNutrient, "butter")
+    row.fdc_description, row.energy_kcal = "Butter, without salt", 717.5
+    row.portions = [{"amount": 1.0, "unit": "stick", "grams": 113.0}]
+    session.flush()
+    session.expire_all()
+    row = db.session.get(IngredientNutrient, "butter")
+    assert (row.fdc_description, row.energy_kcal) == ("Butter, without salt", 717.5)
+    assert row.grams_for("stick") == 113.0
+
+
+def test_removing_nutrients_keeps_the_ingredient(session):
+    add_ingredient(session, "butter", **BUTTER)
+    session.delete(db.session.get(IngredientNutrient, "butter"))
+    session.flush()
+    assert count(session, IngredientNutrient) == 0
+    assert count(session, CanonicalIngredient) == 1
+
+
+def test_nutrients_need_a_canonical_ingredient(session):
+    session.add(IngredientNutrient(canonical_ingredient="unicorn", fdc_id=1,
+                                   fdc_description="x", data_type="SR Legacy"))
+    with pytest.raises(IntegrityError):
+        session.flush()
+
+
+def test_ingredient_has_at_most_one_nutrient_row(session):
+    add_ingredient(session, "butter", **BUTTER)
+    session.expunge_all()  # otherwise the session itself refuses the duplicate key
+    session.add(IngredientNutrient(canonical_ingredient="butter", fdc_id=2,
+                                   fdc_description="Butter, whipped", data_type="SR Legacy"))
+    with pytest.raises(IntegrityError):
+        session.flush()
+
+
+def test_canonical_ingredient_names_are_unique(session):
+    add_ingredient(session, "butter")
+    session.expunge_all()
+    session.add(CanonicalIngredient(name="butter", recipe_count=5))
+    with pytest.raises(IntegrityError):
+        session.flush()
+
+
+@pytest.mark.parametrize("field", ["fdc_id", "fdc_description", "data_type"])
+def test_nutrient_source_fields_are_required(session, field):
+    add_ingredient(session, "butter")
+    values = {"fdc_id": 1, "fdc_description": "Butter, salted", "data_type": "SR Legacy", field: None}
+    session.add(IngredientNutrient(canonical_ingredient="butter", **values))
+    with pytest.raises(IntegrityError):
+        session.flush()
+
+
+@pytest.mark.parametrize("column", NUTRIENT_COLUMNS)
+def test_ingredient_nutrients_cannot_be_negative(session, column):
+    add_ingredient(session, "butter")
+    session.add(IngredientNutrient(canonical_ingredient="butter", fdc_id=1, fdc_description="x",
+                                   data_type="SR Legacy", **{column: -0.1}))
+    with pytest.raises(IntegrityError):
+        session.flush()
+
+
+def test_deleting_ingredient_deletes_its_nutrients_and_preferences(session):
+    user = add_user(session, "cook")
+    add_ingredient(session, "butter", **BUTTER)
+    add_ingredient(session, "peanuts", energy_kcal=567.0)
+    session.add_all([UserIngredientPreference(user_id=user.id, canonical_ingredient=name, kind="avoid")
+                     for name in ("butter", "peanuts")])
+    session.flush()
+
+    session.execute(CanonicalIngredient.__table__.delete().where(CanonicalIngredient.name == "butter"))
+    session.expire_all()
+
+    assert session.scalars(select(IngredientNutrient.canonical_ingredient)).all() == ["peanuts"]
+    assert session.scalars(select(UserIngredientPreference.canonical_ingredient)).all() == ["peanuts"]
+    assert count(session, User) == 1
+
+
+def test_renaming_ingredient_carries_its_nutrients_and_preferences(session):
+    user = add_user(session, "cook")
+    add_ingredient(session, "catsup", energy_kcal=101.0)
+    session.add(UserIngredientPreference(user_id=user.id, canonical_ingredient="catsup", kind="dislike"))
+    session.flush()
+
+    session.execute(CanonicalIngredient.__table__.update()
+                    .where(CanonicalIngredient.name == "catsup").values(name="ketchup"))
+    session.expire_all()
+
+    assert session.scalars(select(IngredientNutrient.canonical_ingredient)).all() == ["ketchup"]
+    assert session.scalars(select(UserIngredientPreference.canonical_ingredient)).all() == ["ketchup"]
+
+
+def test_recipe_ingredients_join_to_their_nutrients(session):
+    """The intended lookup: a recipe's ingredient names joined to their nutrient
+    rows by name. Names with no USDA match are simply absent."""
+    recipe = add_recipe(session, "Buttered peas", one_hot(0), ["butter", "peas", "patience"])
+    add_ingredient(session, "butter", **BUTTER)
+    add_ingredient(session, "peas", energy_kcal=81.0)
+    add_ingredient(session, "patience")  # canonical, but not a food
+    add_ingredient(session, "salt", energy_kcal=0.0)  # not in the recipe
+
+    rows = session.execute(
+        select(IngredientNutrient.canonical_ingredient, IngredientNutrient.energy_kcal)
+        .join(RecipeMetadata,
+              IngredientNutrient.canonical_ingredient == any_(RecipeMetadata.canonical_ingredients))
+        .where(RecipeMetadata.recipe_id == recipe.id)
+        .order_by(IngredientNutrient.canonical_ingredient)
+    ).all()
+    assert [tuple(r) for r in rows] == [("butter", 717.0), ("peas", 81.0)]
+
+
+def test_ingredient_nutrient_to_dict(session):
+    add_ingredient(session, "butter", **BUTTER)
+    data = db.session.get(IngredientNutrient, "butter").to_dict()
+    assert data["ingredient"] == "butter"
+    assert data["per_100g"]["sodium_mg"] == 643.0
+    assert data["portions"][0] == {"amount": 1.0, "unit": "cup", "grams": 227.0}
+
+
+# --- ingredient preferences ---
+
+def add_preference(session, user: User, ingredient: str, kind: str = "avoid") -> UserIngredientPreference:
+    preference = UserIngredientPreference(user_id=user.id, canonical_ingredient=ingredient, kind=kind)
+    session.add(preference)
+    session.flush()
+    return preference
+
+
+def test_preference_round_trips(session):
+    user = add_user(session, "cook")
+    add_ingredient(session, "peanuts")
+    add_preference(session, user, "peanuts", "avoid")
+    session.expire_all()
+
+    stored = db.session.get(UserIngredientPreference, (user.id, "peanuts"))
+    assert stored.kind == "avoid"
+    assert stored.created_at is not None
+    assert stored.to_dict()["ingredient"] == "peanuts"
+
+
+def test_preference_kind_can_be_changed(session):
+    user = add_user(session, "cook")
+    add_ingredient(session, "cilantro")
+    preference = add_preference(session, user, "cilantro", "dislike")
+    preference.kind = "avoid"
+    session.flush()
+    session.expire_all()
+    assert db.session.get(UserIngredientPreference, (user.id, "cilantro")).kind == "avoid"
+
+
+def test_one_preference_per_user_and_ingredient(session):
+    cook, other = add_user(session, "cook"), add_user(session, "other")
+    add_ingredient(session, "peanuts")
+    add_ingredient(session, "cilantro")
+    add_preference(session, cook, "peanuts", "avoid")
+    add_preference(session, cook, "cilantro", "dislike")  # same user, another ingredient
+    add_preference(session, other, "peanuts", "dislike")  # same ingredient, another user
+    session.expunge_all()  # otherwise the session itself refuses the duplicate key
+    session.add(UserIngredientPreference(user_id=cook.id, canonical_ingredient="peanuts", kind="dislike"))
+    with pytest.raises(IntegrityError):
+        session.flush()
+
+
+@pytest.mark.parametrize("kind", ["allergic", "AVOID", "", None])
+def test_preference_kind_must_be_avoid_or_dislike(session, kind):
+    user = add_user(session, "cook")
+    add_ingredient(session, "peanuts")
+    session.add(UserIngredientPreference(user_id=user.id, canonical_ingredient="peanuts", kind=kind))
+    with pytest.raises(IntegrityError):
+        session.flush()
+
+
+def test_preference_rejects_an_ingredient_that_is_not_canonical(session):
+    user = add_user(session, "cook")
+    session.add(UserIngredientPreference(user_id=user.id, canonical_ingredient="unicorn", kind="avoid"))
+    with pytest.raises(IntegrityError):
+        session.flush()
+
+
+def test_preference_rejects_missing_user(session):
+    add_ingredient(session, "peanuts")
+    session.add(UserIngredientPreference(user_id=999, canonical_ingredient="peanuts", kind="avoid"))
+    with pytest.raises(IntegrityError):
+        session.flush()
+
+
+def test_removing_preference_keeps_user_and_ingredient(session):
+    user = add_user(session, "cook")
+    add_ingredient(session, "peanuts")
+    preference = add_preference(session, user, "peanuts")
+
+    session.delete(preference)
+    session.flush()
+
+    assert count(session, UserIngredientPreference) == 0
+    assert count(session, User) == 1
+    assert count(session, CanonicalIngredient) == 1
+
+
+def test_deleting_user_deletes_their_preferences_but_not_ingredients(session):
+    cook, other = add_user(session, "cook"), add_user(session, "other")
+    add_ingredient(session, "peanuts")
+    add_preference(session, cook, "peanuts")
+    add_preference(session, other, "peanuts")
+
+    session.execute(User.__table__.delete().where(User.id == cook.id))
+    session.expire_all()
+
+    assert session.scalars(select(UserIngredientPreference.user_id)).all() == [other.id]
+    assert count(session, CanonicalIngredient) == 1
+
+
+def test_avoided_ingredients_filter_recipes(session):
+    """The intended use: leave out recipes containing anything the user avoids.
+    A dislike does not exclude a recipe, and the match is on the exact name."""
+    cook = add_user(session, "cook")
+    for name in ("peanuts", "cilantro", "peanut butter"):
+        add_ingredient(session, name)
+    add_preference(session, cook, "peanuts", "avoid")
+    add_preference(session, cook, "cilantro", "dislike")
+    add_recipe(session, "Satay", one_hot(0), ["chicken", "peanuts"])
+    salsa = add_recipe(session, "Salsa", one_hot(1), ["tomatoes", "cilantro"])
+    cookies = add_recipe(session, "Cookies", one_hot(2), ["flour", "peanut butter"])
+
+    avoided = session.scalars(select(UserIngredientPreference.canonical_ingredient).where(
+        UserIngredientPreference.user_id == cook.id, UserIngredientPreference.kind == "avoid")).all()
+    allowed = session.scalars(select(RecipeMetadata.recipe_id).where(
+        ~RecipeMetadata.canonical_ingredients.overlap(avoided)).order_by(RecipeMetadata.recipe_id)).all()
+
+    assert allowed == [salsa.id, cookies.id]  # "peanut butter" is a different name from "peanuts"
