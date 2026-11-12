@@ -126,8 +126,8 @@ class _Nutrition:
         if recipe_id in self.fail:
             raise GenerationError("overloaded")
         return NutritionBreakdown(recipe_id=recipe_id, title="x", servings_estimate=4,
-                                  totals={"calories": 2000, "protein_g": 160.0, "fat_g": 80.0},
-                                  per_serving={"calories": 500, "protein_g": 40.0, "fat_g": 20.0})
+                                  totals={"calories": 2000, "protein_g": 160.0, "fat_g": 80.0, "carbs_g": 120.0},
+                                  per_serving={"calories": 500, "protein_g": 40.0, "fat_g": 20.0, "carbs_g": 30.0})
 
 
 def test_top_three_recipes_come_back_as_json_with_nutrition(client, session, monkeypatch):
@@ -148,9 +148,10 @@ def test_top_three_recipes_come_back_as_json_with_nutrition(client, session, mon
     assert top["directions"] == ["Cook rice.", "Add chicken."]
     assert top["link"] == "http://www.example.com/r"
     assert (top["calories"], top["protein"], top["servings"]) == (500, 40.0, 4)  # per serving
+    assert (top["carbs"], top["fat"]) == (30.0, 20.0)   # per serving, for the macro pie chart
     assert top["nutrition"] == {"estimated": True, "servings_estimate": 4,
-                                "per_serving": {"calories": 500, "protein_g": 40.0, "fat_g": 20.0},
-                                "totals": {"calories": 2000, "protein_g": 160.0, "fat_g": 80.0}}
+                                "per_serving": {"calories": 500, "protein_g": 40.0, "fat_g": 20.0, "carbs_g": 30.0},
+                                "totals": {"calories": 2000, "protein_g": 160.0, "fat_g": 80.0, "carbs_g": 120.0}}
     assert top["description"] is None and top["category"] is None
     assert all(c["nutrition"] is not None for c in cards)
     assert sorted(nutrition.asked) == sorted(ids)   # every card gets nutrition
@@ -179,6 +180,7 @@ def test_one_busy_nutrition_call_only_blanks_that_recipe(client, session, monkey
     first, busy, third = resp.get_json()["recipes"]
     assert first["nutrition"] is not None and third["nutrition"] is not None
     assert busy["nutrition"] is None and busy["calories"] is None and busy["servings"] is None
+    assert busy["carbs"] is None and busy["fat"] is None
     assert busy["ingredients"] == ["2 c. rice", "1 lb. chicken"]   # the recipe itself is still there
 
 
