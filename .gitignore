@@ -39,3 +39,7 @@ models/
 .idea/
 .DS_Store
 Thumbs.db
+
+# --- Database dumps ---
+elastichef_full.dump
+elastichef.dump

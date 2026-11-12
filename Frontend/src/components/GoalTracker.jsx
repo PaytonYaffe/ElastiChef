@@ -1,11 +1,20 @@
 import { useState } from 'react'
+import { guessMealType, MEAL_TYPES } from '../mealTypes.js'
 
 const DEFAULT_GOALS = { calories: 2000, protein: 120 }
+const MACROS = [
+  { key: 'carbs', label: 'Carbs', color: '#d99a3d', caloriesPerGram: 4 },
+  { key: 'protein', label: 'Protein', color: '#4c8a52', caloriesPerGram: 4 },
+  { key: 'fat', label: 'Fat', color: '#4d79a8', caloriesPerGram: 9 },
+]
 
-export default function GoalTracker({ loggedMeals = [], error, onAddMeal, onRemoveMeal, onResetMeals }) {
+export default function GoalTracker({ loggedMeals = [], today, error, macroError, onAddMeal, onRemoveMeal, onResetMeals }) {
   const [goals, setGoals] = useState(DEFAULT_GOALS)
-  const [entry, setEntry] = useState({ name: '', calories: '', protein: '' })
+  const [entry, setEntry] = useState(() => ({
+    name: '', calories: '', protein: '', carbs: '', fat: '', mealType: guessMealType(), date: '',
+  }))
   const [formError, setFormError] = useState(null)
+  const [notice, setNotice] = useState(null)
   const [saving, setSaving] = useState(false)
 
   // Every meal, from chat or the form below, is saved, so totals come from the log alone.
@@ -16,20 +25,42 @@ export default function GoalTracker({ loggedMeals = [], error, onAddMeal, onRemo
     }),
     { calories: 0, protein: 0 },
   )
+  const completeMeals = loggedMeals.filter((meal) => meal.macrosComplete)
+  const incompleteCount = loggedMeals.length - completeMeals.length
+  const breakdown = MACROS.map((macro) => {
+    const grams = completeMeals.reduce((sum, meal) => sum + meal[macro.key], 0)
+    return { ...macro, grams, calories: grams * macro.caloriesPerGram }
+  })
+  const macroCalories = breakdown.reduce((sum, macro) => sum + macro.calories, 0)
+  let runningCalories = 0
+  const slices = breakdown.filter((item) => item.calories > 0).map((item) => {
+    const start = (runningCalories / macroCalories) * 100
+    runningCalories += item.calories
+    return `${item.color} ${start}% ${(runningCalories / macroCalories) * 100}%`
+  })
 
   async function addEntry(e) {
     e.preventDefault()
     const name = entry.name.trim()
     const cal = Math.round(Number(entry.calories) || 0)
     const prot = Math.round(Number(entry.protein) || 0)
+    const carbs = entry.carbs === '' ? null : Math.round(Number(entry.carbs))
+    const fat = entry.fat === '' ? null : Math.round(Number(entry.fat))
     if (!name) return setFormError('Give the meal a name.')
     if (cal === 0 && prot === 0) return setFormError('Enter calories, protein, or both.')
 
     setSaving(true)
     setFormError(null)
+    setNotice(null)
     try {
-      await onAddMeal?.({ name, calories: cal, protein: prot })
-      setEntry({ name: '', calories: '', protein: '' })
+      const saved = await onAddMeal({
+        name, calories: cal, protein: entry.protein === '' ? null : prot,
+        carbs, fat, mealType: entry.mealType, date: entry.date,
+      })
+      if (entry.date && saved.date !== today) {
+        setNotice(`Meal saved for ${saved.date}. Today's log only shows today's meals; carbs and fat were not saved.`)
+      }
+      setEntry({ name: '', calories: '', protein: '', carbs: '', fat: '', mealType: guessMealType(), date: '' })
     } catch (err) {
       setFormError(err.message)
     } finally {
@@ -103,21 +134,75 @@ export default function GoalTracker({ loggedMeals = [], error, onAddMeal, onRemo
           value={entry.calories}
           onChange={(e) => setEntry((en) => ({ ...en, calories: e.target.value }))}
         />
-        <input
-          type="number"
-          min="0"
-          placeholder="Protein (g)"
-          value={entry.protein}
-          onChange={(e) => setEntry((en) => ({ ...en, protein: e.target.value }))}
-        />
+        <div className="entry-macros">
+          <input
+            type="number"
+            min="0"
+            placeholder="Protein (g)"
+            aria-label="Protein (g)"
+            value={entry.protein}
+            onChange={(e) => setEntry((en) => ({ ...en, protein: e.target.value }))}
+          />
+          <input
+            type="number" min="0" step="1" placeholder="Carbs (g)" aria-label="Carbs (g)"
+            value={entry.carbs}
+            onChange={(e) => setEntry((en) => ({ ...en, carbs: e.target.value }))}
+          />
+          <input
+            type="number" min="0" step="1" placeholder="Fat (g)" aria-label="Fat (g)"
+            value={entry.fat}
+            onChange={(e) => setEntry((en) => ({ ...en, fat: e.target.value }))}
+          />
+        </div>
+        <label className="meal-field">
+          Meal type
+          <select value={entry.mealType} onChange={(e) => setEntry((en) => ({ ...en, mealType: e.target.value }))}>
+            {MEAL_TYPES.map((type) => (
+              <option key={type} value={type}>{type[0].toUpperCase() + type.slice(1)}</option>
+            ))}
+          </select>
+        </label>
+        <label className="meal-field">
+          Date eaten (blank for today)
+          <input
+            type="date"
+            max={today || undefined}
+            value={entry.date}
+            onChange={(e) => setEntry((en) => ({ ...en, date: e.target.value }))}
+          />
+        </label>
         <div className="entry-actions">
-          <button type="submit" disabled={saving}>{saving ? 'Logging…' : 'Log meal'}</button>
-          <button type="button" className="secondary" onClick={resetDay}>Reset day</button>
+          <button type="submit" disabled={saving || !today}>{saving ? 'Logging…' : 'Log meal'}</button>
+          <button type="button" className="secondary" disabled={!today} onClick={resetDay}>Reset day</button>
         </div>
         {formError && <p className="form-error" role="alert">{formError}</p>}
+        {notice && <p className="meal-notice" role="status">{notice}</p>}
       </form>
 
       {error && <p className="form-error" role="alert">{error}</p>}
+
+      <section className="meal-breakdown" aria-labelledby="breakdown-heading">
+        <h3 id="breakdown-heading">Today's macronutrient breakdown</h3>
+        <p className="muted">Carbs and fat for today's chart are saved in this browser tab, not on the server. They are lost when the tab closes.</p>
+        {macroError && <p className="form-error" role="alert">{macroError}</p>}
+        {macroCalories === 0 ? (
+          <p className="muted">Log a meal with protein, carbs, and fat to see your breakdown. Enter 0 when a macro is absent.</p>
+        ) : (
+          <div className="meal-breakdown-content">
+            <div className="meal-pie" aria-hidden="true" style={{ background: `conic-gradient(${slices.join(', ')})` }} />
+            <ul className="meal-breakdown-legend">
+              {breakdown.map(({ key, label, grams, calories, color }) => (
+                <li key={key}>
+                  <span className="meal-swatch" style={{ backgroundColor: color }} />
+                  <span>{label}: {grams}g · {calories} cal ({Math.round(calories / macroCalories * 100)}%)</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {macroCalories > 0 && <p className="muted">Percentages use calories from macros: 4 cal/g for carbs and protein, 9 cal/g for fat.</p>}
+        {incompleteCount > 0 && <p className="muted">{incompleteCount} {incompleteCount === 1 ? 'meal is' : 'meals are'} excluded because macro values are incomplete.</p>}
+      </section>
 
       <div className="meal-log" aria-live="polite">
         <div className="meal-log-head">

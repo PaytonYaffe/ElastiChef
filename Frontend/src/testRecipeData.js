@@ -1,5 +1,6 @@
 // Temporary frontend fixture for the /test-add-meal chat command.
 // Its shape documents the JSON contract expected from POST /api/ask.
+// Nutrition values are illustrative test data, not verified measurements.
 export const TEST_RECIPE_RESPONSE = {
   answer: 'Here is a meal idea. Review the nutrition values before adding it to today\'s log.',
   recipes: [
@@ -9,6 +10,8 @@ export const TEST_RECIPE_RESPONSE = {
       description: 'Grilled lemon chicken with brown rice and roasted vegetables.',
       calories: 545,
       protein: 48,
+      carbs: 60,
+      fat: 13,
       servings: 1,
       category: 'Dinner',
       ingredients: [
@@ -27,6 +30,8 @@ export const TEST_RECIPE_RESPONSE = {
       description: 'Greek yogurt with mixed berries, almonds, granola, and honey.',
       calories: 315,
       protein: 24,
+      carbs: 35,
+      fat: 9,
       servings: 1,
       category: 'Breakfast',
       ingredients: [
@@ -46,6 +51,8 @@ export const TEST_RECIPE_RESPONSE = {
       description: 'Roasted chickpeas, quinoa, greens, and creamy tahini dressing.',
       calories: 460,
       protein: 19,
+      carbs: 62,
+      fat: 15,
       servings: 1,
       category: 'Lunch',
       ingredients: [
