@@ -2,9 +2,9 @@
 
     POST /api/ask   {"question": "..."}
         ->  {"answer": "...",
-             "recipes": [  # the top 3, best first; each one's citation number is "n"
+             "recipes": [  # the top 3, best first; "n" = passage number (answer has no [n] citations)
                  {"n", "id", "title", "description", "category", "ingredients": [...],
-                  "directions": [...], "link", "servings", "calories", "protein",
+                  "directions": [...], "link", "servings", "calories", "protein", "carbs", "fat",
                   "nutrition": {"estimated", "servings_estimate", "per_serving": {...},
                                 "totals": {...}} | null}],
              "ingredients": {"include": [...], "exclude": [...]},
@@ -27,6 +27,7 @@ app still starts on a machine without them or without GEMINI_API_KEY; only this
 endpoint degrades.
 """
 
+import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -54,6 +55,14 @@ bp = Blueprint("llm", __name__, url_prefix="/api")
 
 MAX_QUESTION_CHARS = 2000
 ANSWER_RECIPES = 3  # recipes per answer, each with its nutrition (1 Gemini request each, first time)
+
+# Passage numbers like " [1]" or " [2, 3]". The recipes come back as JSON, so the
+# answer text doesn't need them. Gemini is told not to cite; this catches any it still adds.
+CITATION = re.compile(r"\s*\[\d+(?:\s*,\s*\d+)*\]")
+
+
+def _without_citations(text: str) -> str:
+    return CITATION.sub("", text)
 
 
 def _todays_goals() -> list[dict]:
@@ -110,10 +119,10 @@ def ask():
         current_app.logger.exception("Generation failed for /api/ask")
         return jsonify(error="The model failed to produce an answer."), 502
 
-    # "n" is the passage number Gemini cites: [1] in the answer is the recipe with n=1.
+    # "n" is the recipe's passage number (its rank among everything Gemini was shown).
     numbered = [(n, c.source_id) for n, c in enumerate(result.sources, start=1) if c.source == "recipe"]
     return jsonify(
-        answer=result.text,
+        answer=_without_citations(result.text),
         recipes=_recipe_cards(numbered[:ANSWER_RECIPES]),
         ingredients={"include": result.include, "exclude": result.exclude},
         goals_used=goals,
@@ -124,7 +133,7 @@ def ask():
 def _recipe_cards(numbered: list[tuple[int, int]]) -> list[dict]:
     """The answer's recipes as JSON for the frontend (its RecipeCard), best first.
 
-    Each has the card fields (calories/protein per serving at the top level) plus
+    Each has the card fields (calories/protein/carbs/fat per serving at the top level) plus
     a "nutrition" object with all nutrients, or null if it couldn't be worked out.
     """
     if not numbered:
@@ -151,6 +160,8 @@ def _recipe_cards(numbered: list[tuple[int, int]]) -> list[dict]:
             "servings": None,
             "calories": None,
             "protein": None,
+            "carbs": None,
+            "fat": None,
             "nutrition": None,
         }
         breakdown = nutrition.get(recipe_id)
@@ -160,6 +171,8 @@ def _recipe_cards(numbered: list[tuple[int, int]]) -> list[dict]:
                 servings=breakdown.servings_estimate or 1,
                 calories=per_serving.get("calories"),
                 protein=per_serving.get("protein_g"),
+                carbs=per_serving.get("carbs_g"),
+                fat=per_serving.get("fat_g"),
                 nutrition={
                     "estimated": True,
                     "servings_estimate": breakdown.servings_estimate,

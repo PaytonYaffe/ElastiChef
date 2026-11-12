@@ -164,10 +164,10 @@ Request:
 ```json
 { "question": "high-protein dinner with chicken and rice, no garlic" }
 ```
-Response: the answer plus the **top 3 recipes as JSON**, best first. Each recipe's `n` is its citation number, so `[1]` in the answer is the recipe with `"n": 1`. `calories`/`protein` are **per serving** (estimates from the nutrition breakdown below); `nutrition` has all nutrients, or is `null` if it couldn't be worked out (e.g. Gemini busy). USDA facts help Gemini write the answer but aren't returned. `link` is `null` when a recipe has none; `goals_used` is `[]` when logged out.
+Response: the answer plus the **top 3 recipes as JSON**, best first. The answer refers to recipes by name (any `[1]`-style citations are removed); each recipe's `n` is its rank among the passages Gemini saw. `calories`/`protein`/`carbs`/`fat` are **per serving** (grams for protein, carbs and fat) (estimates from the nutrition breakdown below); `nutrition` has all nutrients, or is `null` if it couldn't be worked out (e.g. Gemini busy). USDA facts help Gemini write the answer but aren't returned. `link` is `null` when a recipe has none; `goals_used` is `[]` when logged out.
 ```json
 {
-  "answer": "Here are dinner recipes featuring chicken and rice: ... Rice With Chicken Or Turkey And Cheese [1] ...",
+  "answer": "Here are dinner recipes featuring chicken and rice: ... Rice With Chicken Or Turkey And Cheese ...",
   "recipes": [
     {
       "n": 1, "id": 102102, "title": "Rice With Chicken Or Turkey And Cheese",
@@ -175,7 +175,7 @@ Response: the answer plus the **top 3 recipes as JSON**, best first. Each recipe
       "ingredients": ["1 onion, chopped", "1 1/2 c. diced chicken or turkey", "..."],
       "directions": ["Measure fat into pan and heat over medium heat.", "..."],
       "link": "http://www.cookbooks.com/Recipe-Details.aspx?id=178341",
-      "servings": 6, "calories": 449, "protein": 40.0,
+      "servings": 6, "calories": 449, "protein": 40.0, "carbs": "...", "fat": "...",
       "nutrition": { "estimated": true, "servings_estimate": 6,
                      "per_serving": { "calories": 449, "protein_g": 40.0, "...": "..." },
                      "totals": { "...": "..." } }
@@ -218,8 +218,8 @@ Recommendations are the recipes closest to the user's taste, minus ones they sav
 
 ### Nutrition breakdown
 `GET /api/recipes/<id>/nutrition` estimates what each ingredient line adds (`app/rag/nutrition.py`):
-1. Each cleaned ingredient name, and each raw line's own words ("evaporated milk"), is looked up in USDA. The top few foods per search, with nutrients per 100 g, are cached in `~/.cache/elastichef/usda_foods_v2.json` (outside the repo), so each is looked up once ever.
-2. Gemini reads each raw line ("1 c. firmly packed brown sugar") and returns, as structured JSON, which food it is and how many **grams**, plus an estimated number of servings. It does no math.
+1. Each cleaned ingredient name, and each raw line's own words ("evaporated milk"), is looked up in the local `ingredient_nutrients` table (see [section 6](#6-load-usda-nutrition-facts)): its USDA food, nutrients per 100 g, and portion weights ("1 tbsp = 14.2 g"). No API call. Only cleaned names missing from the table (about 7% of ingredient mentions) fall back to the USDA API; those results are cached in `~/.cache/elastichef/usda_foods_v2.json` (outside the repo), so each is looked up once ever. If the table hasn't been loaded, everything comes from the API.
+2. Gemini reads each raw line ("1 c. firmly packed brown sugar") and returns, as structured JSON, which food it is and how many **grams** (using the table's portion weights when the unit matches), plus an estimated number of servings. It does no math.
 3. Python computes each line's calories, protein, fat, carbs, fiber, sugars and sodium (grams ÷ 100 × per-100 g), the totals, and per-serving values.
 
 ```json
@@ -231,7 +231,7 @@ Recommendations are the recipes closest to the user's taste, minus ones they sav
  "totals": {"calories": 2165, "...": "..."}, "per_serving": {"calories": 180, "...": "..."},
  "unmatched": ["salt to taste"]}
 ```
-The first request for a recipe uses **1 Gemini request** plus USDA lookups for ingredients not seen before; repeats are free until the server restarts. Lines with no amount ("salt to taste") are listed in `unmatched`, never guessed. Someone else's private recipe answers `404`. **Everything is an estimate:** Gemini's gram conversions, USDA's generic foods, the serving count (it can vary between runs), and dataset lines that lost their fractions ("12 cup" that was "1/2 cup").
+The first request for a recipe uses **1 Gemini request** (plus a USDA API lookup only for ingredients missing from the local table); repeats are free until the server restarts. Lines with no amount ("salt to taste") are listed in `unmatched`, never guessed. Someone else's private recipe answers `404`. **Everything is an estimate:** Gemini's gram conversions, USDA's generic foods, the serving count (it can vary between runs), and dataset lines that lost their fractions ("12 cup" that was "1/2 cup").
 
 ## Running tests
 From `Backend/`, with the virtual environment active:
