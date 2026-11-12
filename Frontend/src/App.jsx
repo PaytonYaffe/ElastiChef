@@ -3,25 +3,9 @@ import * as api from './api.js'
 import AuthScreen from './components/AuthScreen.jsx'
 import GoalTracker from './components/GoalTracker.jsx'
 import RecipeAssistant from './components/RecipeAssistant.jsx'
+import { guessMealType, toMealType } from './mealTypes.js'
+import { clearMacros, readMacros, writeMacros } from './macroStorage.js'
 import './App.css'
-
-// The backend only accepts these meal types (lowercase).
-const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack']
-
-// A sensible meal type for meals logged without one, by time of day.
-function guessMealType() {
-  const h = new Date().getHours()
-  if (h < 11) return 'breakfast'
-  if (h < 15) return 'lunch'
-  if (h >= 17 && h < 22) return 'dinner'
-  return 'snack'
-}
-
-// A recipe card's category ("Dinner") as a backend meal type ("dinner").
-function toMealType(category) {
-  const type = String(category ?? '').toLowerCase()
-  return MEAL_TYPES.includes(type) ? type : guessMealType()
-}
 
 const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 
@@ -46,11 +30,14 @@ export default function App() {
   const [loggedMeals, setLoggedMeals] = useState([])
   const [today, setToday] = useState(null) // the server's date, for "Reset day"
   const [mealError, setMealError] = useState(null)
+  const [macroError, setMacroError] = useState(null)
 
   // Load today's meals from the backend whenever someone logs in.
   useEffect(() => {
     if (!user) {
       setLoggedMeals([])
+      setToday(null)
+      setMacroError(null)
       return
     }
     let cancelled = false
@@ -60,7 +47,14 @@ export default function App() {
       .then((day) => {
         if (cancelled) return
         setToday(day.date)
-        setLoggedMeals(day.meals.map(fromApi))
+        let macros = {}
+        try {
+          macros = readMacros(user.id, day.date)
+          setMacroError(null)
+        } catch {
+          setMacroError('Could not read browser-stored macros. The chart may be incomplete.')
+        }
+        setLoggedMeals(day.meals.map((meal) => ({ ...fromApi(meal), ...macros[meal.id] })))
       })
       .catch((err) => !cancelled && setMealError(err.message))
     return () => {
@@ -97,10 +91,42 @@ export default function App() {
 
   // Saves a meal and adds the saved row (with its id and date) to the log.
   // Throws on failure so the caller can show the error.
-  async function saveMeal(meal) {
+  async function saveMeal(meal, macros) {
+    if (!today) throw new Error("Today's meal log is not loaded. Please refresh and try again.")
     const saved = await api.addMeal(meal)
+    const savedMeal = { ...fromApi(saved), ...macros }
     setMealError(null)
-    setLoggedMeals((meals) => [...meals, fromApi(saved)])
+    if (saved.date === today) {
+      try {
+        const values = readMacros(user.id, saved.date)
+        values[saved.id] = macros
+        writeMacros(user.id, saved.date, values)
+        setMacroError(null)
+      } catch {
+        setMacroError('Meal saved, but macros could not be saved in this browser and will be lost on refresh.')
+      }
+    }
+    if (saved.date === today) {
+      setLoggedMeals((meals) => [...meals, savedMeal])
+    } else if (!meal.date) {
+      try {
+        const day = await api.getMeals()
+        setToday(day.date)
+        let values = {}
+        try {
+          values = readMacros(user.id, day.date)
+          values[saved.id] = macros
+          writeMacros(user.id, day.date, values)
+          setMacroError(null)
+        } catch {
+          setMacroError('Meal saved, but macros could not be saved in this browser and will be lost on refresh.')
+        }
+        setLoggedMeals(day.meals.map((item) => item.id === saved.id ? savedMeal : { ...fromApi(item), ...values[item.id] }))
+      } catch (err) {
+        setMealError(`Meal saved, but today's log could not be refreshed: ${err.message}`)
+      }
+    }
+    return saved
   }
 
   // From a chat recipe card. Numbers are whole, as the backend requires.
@@ -109,16 +135,23 @@ export default function App() {
       name: recipe.title,
       calories: Math.round(Number(recipe.calories) || 0),
       protein: Math.round(Number(recipe.protein) || 0),
-      meal_type: toMealType(recipe.category),
+      meal_type: recipe.mealType || toMealType(recipe.category),
       recipe_id: Number.isInteger(recipe.id) ? recipe.id : null,
+      date: recipe.date || undefined,
+    }
+    const macros = {
+      chartProtein: Number(recipe.protein),
+      carbs: recipe.carbs === '' || recipe.carbs == null ? null : Number(recipe.carbs),
+      fat: recipe.fat === '' || recipe.fat == null ? null : Number(recipe.fat),
+      macrosComplete: recipe.carbs !== '' && recipe.carbs != null && recipe.fat !== '' && recipe.fat != null,
     }
     try {
-      await saveMeal(meal)
+      return await saveMeal(meal, macros)
     } catch (err) {
       // Test recipes (and any recipe not in our database) have no matching
       // recipe row: log the meal anyway, just without the link.
       if (err.status === 404 && meal.recipe_id !== null) {
-        await saveMeal({ ...meal, recipe_id: null })
+        return await saveMeal({ ...meal, recipe_id: null }, macros)
       } else {
         throw err
       }
@@ -126,8 +159,11 @@ export default function App() {
   }
 
   // From the tracker's manual "Log meal" form.
-  async function handleAddMeal({ name, calories, protein }) {
-    await saveMeal({ name, calories, protein, meal_type: guessMealType() })
+  async function handleAddMeal({ name, calories, protein, carbs, fat, mealType, date }) {
+    return saveMeal(
+      { name, calories, protein: Math.round(protein ?? 0), meal_type: mealType || guessMealType(), date: date || undefined },
+      { chartProtein: protein, carbs, fat, macrosComplete: protein != null && carbs != null && fat != null },
+    )
   }
 
   async function handleRemoveMeal(mealId) {
@@ -135,6 +171,14 @@ export default function App() {
       await api.deleteMeal(mealId)
       setMealError(null)
       setLoggedMeals((meals) => meals.filter((meal) => meal.id !== mealId))
+      try {
+        const values = readMacros(user.id, today)
+        delete values[mealId]
+        writeMacros(user.id, today, values)
+        setMacroError(null)
+      } catch {
+        setMacroError('Meal deleted, but its browser-stored macros could not be cleared.')
+      }
     } catch (err) {
       setMealError(err.message)
     }
@@ -145,6 +189,12 @@ export default function App() {
       await api.clearDay(today)
       setMealError(null)
       setLoggedMeals([])
+      try {
+        clearMacros(user.id, today)
+        setMacroError(null)
+      } catch {
+        setMacroError('Day reset, but browser-stored macros could not be cleared.')
+      }
     } catch (err) {
       setMealError(err.message)
     }
@@ -188,7 +238,9 @@ export default function App() {
           <>
             <GoalTracker
               loggedMeals={loggedMeals}
+              today={today}
               error={mealError}
+              macroError={macroError}
               onAddMeal={handleAddMeal}
               onRemoveMeal={handleRemoveMeal}
               onResetMeals={handleResetMeals}

@@ -116,6 +116,19 @@ npm run dev
 ```
 The app should now be running at `http://localhost:5173`.
 
+The daily tracker shows today's calories from carbohydrates, protein, and fat
+(4, 4, and 9 calories per gram, respectively). The chart includes only meals
+with all three values supplied; enter zero for a macronutrient that is absent.
+Carbohydrate and fat values for today's meals are stored in the current browser
+tab, not on the server. They survive refresh but are lost when the tab closes
+and are not saved for past meals. Older or incomplete meals remain in the log and
+calorie/protein totals but are excluded from the chart. These calculated
+calories may differ from logged calories. When logging a meal
+manually or from a recipe card, choose breakfast, lunch, dinner, or snack and
+optionally select a past date; leaving the date blank uses the server's current
+day. Meals logged for past dates are saved but do not appear in today's totals
+or chart.
+
 ## 5. Load recipes and build the search index
 Recipes are loaded from the cleaned recipe CSV (too big for git; get it from the team, or build it with the scripts in "Cleaned ingredients"). Point `RECIPE_CSV_PATH` in `.env` at it, or pass `--csv <file>`. From `DataLoading/`:
 ```

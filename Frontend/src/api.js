@@ -123,4 +123,3 @@ export const getRecipeBookFolders = () => request('/api/recipe-book/folders')
 export const saveRecipe = (recipeId) => post('/api/recipe-book', { recipe_id: recipeId })
 
 export const unsaveRecipe = (recipeId) => del(`/api/recipe-book/${encodeURIComponent(recipeId)}`)
-
