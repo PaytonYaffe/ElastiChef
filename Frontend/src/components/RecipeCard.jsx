@@ -69,7 +69,7 @@ export default function RecipeCard({ recipe, onLog }) {
       {status === 'editing' || status === 'logging' ? (
         <form className="recipe-log-form" onSubmit={confirmLog}>
           <p>Confirm nutrition before adding this meal:</p>
-          <p>Carbs and fat for today's chart are saved in this browser tab, not on the server.</p>
+          <p>Chart values are stored in this browser tab. Protein in the saved meal log is rounded to a whole gram.</p>
           <div className="recipe-log-fields">
             <label>
               Calories
@@ -88,7 +88,7 @@ export default function RecipeCard({ recipe, onLog }) {
               <input
                 type="number"
                 min="0"
-                step="0.1"
+                step="any"
                 required
                 value={nutrition.protein}
                 disabled={status === 'logging'}
@@ -98,7 +98,7 @@ export default function RecipeCard({ recipe, onLog }) {
             <label>
               Carbs (g, optional)
               <input
-                type="number" min="0" step="1" value={nutrition.carbs}
+                type="number" min="0" step="any" value={nutrition.carbs}
                 disabled={status === 'logging'}
                 onChange={(event) => setNutrition((current) => ({ ...current, carbs: event.target.value }))}
               />
@@ -106,7 +106,7 @@ export default function RecipeCard({ recipe, onLog }) {
             <label>
               Fat (g, optional)
               <input
-                type="number" min="0" step="1" value={nutrition.fat}
+                type="number" min="0" step="any" value={nutrition.fat}
                 disabled={status === 'logging'}
                 onChange={(event) => setNutrition((current) => ({ ...current, fat: event.target.value }))}
               />

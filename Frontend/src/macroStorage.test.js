@@ -26,3 +26,9 @@ test('rejects invalid stored macro values instead of using them', () => {
   sessionStorage.setItem('elastichef:macros:1:2026-11-11', '{"12":{"carbs":null,"fat":10,"macrosComplete":true}}')
   assert.throws(() => readMacros(1, '2026-11-11'), /Invalid stored macro data/)
 })
+
+test('preserves fractional protein, carbs and fat in the current tab', () => {
+  const macros = { 12: { chartProtein: 24.5, carbs: 35.25, fat: 9.75, macrosComplete: true } }
+  writeMacros(1, '2026-11-11', macros)
+  assert.deepEqual(readMacros(1, '2026-11-11'), macros)
+})

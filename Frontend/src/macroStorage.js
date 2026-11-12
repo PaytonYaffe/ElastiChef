@@ -12,6 +12,7 @@ export function readMacros(userId, date) {
   for (const value of Object.values(values)) {
     if (!value || typeof value !== 'object' ||
         typeof value.macrosComplete !== 'boolean' ||
+        (value.chartProtein != null && (typeof value.chartProtein !== 'number' || !Number.isFinite(value.chartProtein) || value.chartProtein < 0)) ||
         ![value.carbs, value.fat].every((n) => n === null || (typeof n === 'number' && Number.isFinite(n) && n >= 0)) ||
         (value.macrosComplete && (value.carbs === null || value.fat === null))) {
       throw new Error('Invalid stored macro data.')

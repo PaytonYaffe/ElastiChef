@@ -7,6 +7,7 @@ const MACROS = [
   { key: 'protein', label: 'Protein', color: '#4c8a52', caloriesPerGram: 4 },
   { key: 'fat', label: 'Fat', color: '#4d79a8', caloriesPerGram: 9 },
 ]
+const formatNumber = (value) => Number(value.toPrecision(15)).toString()
 
 export default function GoalTracker({ loggedMeals = [], today, error, macroError, onAddMeal, onRemoveMeal, onResetMeals }) {
   const [goals, setGoals] = useState(DEFAULT_GOALS)
@@ -28,7 +29,7 @@ export default function GoalTracker({ loggedMeals = [], today, error, macroError
   const completeMeals = loggedMeals.filter((meal) => meal.macrosComplete)
   const incompleteCount = loggedMeals.length - completeMeals.length
   const breakdown = MACROS.map((macro) => {
-    const grams = completeMeals.reduce((sum, meal) => sum + meal[macro.key], 0)
+    const grams = completeMeals.reduce((sum, meal) => sum + (macro.key === 'protein' ? meal.chartProtein ?? meal.protein : meal[macro.key]), 0)
     return { ...macro, grams, calories: grams * macro.caloriesPerGram }
   })
   const macroCalories = breakdown.reduce((sum, macro) => sum + macro.calories, 0)
@@ -43,9 +44,9 @@ export default function GoalTracker({ loggedMeals = [], today, error, macroError
     e.preventDefault()
     const name = entry.name.trim()
     const cal = Math.round(Number(entry.calories) || 0)
-    const prot = Math.round(Number(entry.protein) || 0)
-    const carbs = entry.carbs === '' ? null : Math.round(Number(entry.carbs))
-    const fat = entry.fat === '' ? null : Math.round(Number(entry.fat))
+    const prot = Number(entry.protein) || 0
+    const carbs = entry.carbs === '' ? null : Number(entry.carbs)
+    const fat = entry.fat === '' ? null : Number(entry.fat)
     if (!name) return setFormError('Give the meal a name.')
     if (cal === 0 && prot === 0) return setFormError('Enter calories, protein, or both.')
 
@@ -111,7 +112,7 @@ export default function GoalTracker({ loggedMeals = [], today, error, macroError
 
         <div className="progress-label">
           <span>Protein</span>
-          <span>{consumed.protein}g / {goals.protein}g</span>
+          <span>{formatNumber(consumed.protein)}g / {goals.protein}g</span>
         </div>
         <div className="progress-bar">
           <div className="progress-fill protein" style={{ width: `${protPct}%` }} />
@@ -138,18 +139,19 @@ export default function GoalTracker({ loggedMeals = [], today, error, macroError
           <input
             type="number"
             min="0"
+            step="any"
             placeholder="Protein (g)"
             aria-label="Protein (g)"
             value={entry.protein}
             onChange={(e) => setEntry((en) => ({ ...en, protein: e.target.value }))}
           />
           <input
-            type="number" min="0" step="1" placeholder="Carbs (g)" aria-label="Carbs (g)"
+            type="number" min="0" step="any" placeholder="Carbs (g)" aria-label="Carbs (g)"
             value={entry.carbs}
             onChange={(e) => setEntry((en) => ({ ...en, carbs: e.target.value }))}
           />
           <input
-            type="number" min="0" step="1" placeholder="Fat (g)" aria-label="Fat (g)"
+            type="number" min="0" step="any" placeholder="Fat (g)" aria-label="Fat (g)"
             value={entry.fat}
             onChange={(e) => setEntry((en) => ({ ...en, fat: e.target.value }))}
           />
@@ -183,7 +185,7 @@ export default function GoalTracker({ loggedMeals = [], today, error, macroError
 
       <section className="meal-breakdown" aria-labelledby="breakdown-heading">
         <h3 id="breakdown-heading">Today's macronutrient breakdown</h3>
-        <p className="muted">Carbs and fat for today's chart are saved in this browser tab, not on the server. They are lost when the tab closes.</p>
+        <p className="muted">Chart values are stored in this browser tab. Protein in the saved meal log is rounded to a whole gram.</p>
         {macroError && <p className="form-error" role="alert">{macroError}</p>}
         {macroCalories === 0 ? (
           <p className="muted">Log a meal with protein, carbs, and fat to see your breakdown. Enter 0 when a macro is absent.</p>
@@ -194,7 +196,7 @@ export default function GoalTracker({ loggedMeals = [], today, error, macroError
               {breakdown.map(({ key, label, grams, calories, color }) => (
                 <li key={key}>
                   <span className="meal-swatch" style={{ backgroundColor: color }} />
-                  <span>{label}: {grams}g · {calories} cal ({Math.round(calories / macroCalories * 100)}%)</span>
+                  <span>{label}: {formatNumber(grams)}g · {formatNumber(calories)} cal ({Math.round(calories / macroCalories * 100)}%)</span>
                 </li>
               ))}
             </ul>

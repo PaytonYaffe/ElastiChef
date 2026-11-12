@@ -140,6 +140,7 @@ export default function App() {
       date: recipe.date || undefined,
     }
     const macros = {
+      chartProtein: Number(recipe.protein),
       carbs: recipe.carbs === '' || recipe.carbs == null ? null : Number(recipe.carbs),
       fat: recipe.fat === '' || recipe.fat == null ? null : Number(recipe.fat),
       macrosComplete: recipe.carbs !== '' && recipe.carbs != null && recipe.fat !== '' && recipe.fat != null,
@@ -160,8 +161,8 @@ export default function App() {
   // From the tracker's manual "Log meal" form.
   async function handleAddMeal({ name, calories, protein, carbs, fat, mealType, date }) {
     return saveMeal(
-      { name, calories, protein: protein ?? 0, meal_type: mealType || guessMealType(), date: date || undefined },
-      { carbs, fat, macrosComplete: protein != null && carbs != null && fat != null },
+      { name, calories, protein: Math.round(protein ?? 0), meal_type: mealType || guessMealType(), date: date || undefined },
+      { chartProtein: protein, carbs, fat, macrosComplete: protein != null && carbs != null && fat != null },
     )
   }
 
