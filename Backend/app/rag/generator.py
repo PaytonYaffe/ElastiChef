@@ -42,7 +42,8 @@ world for this question.
     say the estimates shown with each recipe may not be exact.
   * If an "About the user" section is given (such as their daily goals and
     what is left today), use it to choose and frame suggestions.
-  * Cite the passages you used by number, like [1] or [2, 3].
+  * Refer to recipes and foods by their names. Never cite passage numbers
+    such as [1] or [2, 3]; the app shows the recipes separately.
   * Prefer the passages' own figures and wording over paraphrase when quoting
     quantities.
   * Be concise. Answer the question that was asked."""
