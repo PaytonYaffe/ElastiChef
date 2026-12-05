@@ -198,7 +198,9 @@ python -m app.rag.ingredients "chicken and rice but no garlic"   # try a message
 ```
 If you skip this, the first question builds it instead (and is slow).
 
-**Limits.** "No X" works on recipes' cleaned ingredient lists. It can't see hidden ingredients (egg inside mayonnaise) or categories ("dairy-free", "vegan"), so **never present results as allergy-safe**. "No" carries across commas ("no peanuts, almonds") but stops at the end of a sentence. USDA results are filtered by food name only. Gemini uses goals to choose and frame suggestions; for real numbers, see the nutrition breakdown below.
+**Allergens.** Excluding a whole major allergen ("allergic to eggs", "dairy free", "lactose intolerant", "nut allergy", "no gluten") also leaves out every ingredient labelled with it in `Backend/app/rag/allergens.json`, so hidden ones are caught: eggs → mayonnaise, meringue, cake mix; milk → butter, cheese, yogurt. A specific product ("no coconut milk", "no egg whites") only excludes that product. The labels cover all 4,701 vocabulary ingredients for the 9 major allergens (milk, eggs, peanuts, tree nuts, wheat, soy, fish, shellfish, sesame); they were made once by Gemini and lean toward "contains" when unsure. Rebuild them with `python -m app.rag.allergens --build` (about 32 Gemini requests).
+
+**Limits.** "No X" works on recipes' cleaned ingredient lists. Allergen labels describe the usual store-bought product, and brands differ; categories like "vegan" aren't understood. So **never present results as allergy-safe**. "No" carries across commas ("no peanuts, almonds") but stops at the end of a sentence. USDA results are filtered by food name only. Gemini uses goals to choose and frame suggestions; for real numbers, see the nutrition breakdown below.
 
 To try Gemini on its own, from `Backend/` (uses 3 Gemini requests): `python -m tests.demo_generator`
 
