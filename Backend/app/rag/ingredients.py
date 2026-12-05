@@ -13,8 +13,10 @@ computed once. Build them ahead of time with:
 
     python -m app.rag.ingredients --build
 
-Exclusion is best-effort: it can't see hidden ingredients (egg inside
-mayonnaise) or categories ("dairy-free"). Never promise allergy safety.
+Excluding a whole allergen ("allergic to eggs", "dairy free", "no nuts") also
+leaves out every ingredient labelled with it in allergens.json, so hidden ones
+like mayonnaise (egg) or butter (milk) are caught (see allergens.py). It's
+still best-effort, since brands differ. Never promise allergy safety.
 """
 
 from __future__ import annotations
@@ -33,6 +35,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from ._env import _env_float, _env_int  # also loads .env
+from .allergens import TRIGGERS, AllergenMap, get_allergens, groups_for
 from .embedder import BaseEmbedder, EmbeddingError, get_embedder
 
 DEFAULT_THRESHOLD = 0.8      # how similar a phrase must be to an ingredient name
@@ -116,10 +119,15 @@ class IngredientExtractor:
         threshold: float | None = None,
         min_recipes: int | None = None,
         vectors_path: str | Path | None = None,
+        allergens: AllergenMap | None = None,
     ) -> None:
-        """Pass `vocabulary` to skip the database (used by tests)."""
+        """Pass `vocabulary` to skip the database (used by tests); then allergen
+        groups are off unless `allergens` is given too."""
         self._embedder = embedder
         self._fixed_vocabulary = list(vocabulary) if vocabulary is not None else None
+        if allergens is None:
+            allergens = AllergenMap({}) if vocabulary is not None else get_allergens()
+        self.allergens = allergens
         self._session_factory = session_factory
         self.threshold = threshold or _env_float("INGREDIENT_MATCH_THRESHOLD", DEFAULT_THRESHOLD)
         self.min_recipes = min_recipes or _env_int("INGREDIENT_MIN_RECIPES", DEFAULT_MIN_RECIPES)
@@ -182,6 +190,17 @@ class IngredientExtractor:
             taken.update(range(start, end))
             found.append((start, end, self._names[best[k]], self._negated(words, start, end)))
 
+        # Allergen words that aren't ingredient names ("no dairy", "lactose intolerant")
+        # still exclude their group.
+        for i, word in enumerate(words):
+            key = _singular(word)
+            if i in taken or key not in TRIGGERS:
+                continue
+            kind = self._negated(words, i, i + 1)
+            if kind:
+                taken.add(i)
+                found.append((i, i + 1, key, kind))
+
         include, exclude, avoid, dislike = [], [], [], []
         for _start, _end, name, kind in sorted(found, key=lambda f: f[0]):
             targets = [include] if kind is None else [exclude]
@@ -206,13 +225,15 @@ class IngredientExtractor:
             return ""
         kept = [w for i, w in enumerate(words)
                 if i not in dropped and w not in NEGATIONS and w not in NEGATIONS_AFTER
-                and w not in SENTENCE_ENDS and w not in ("allergy", "allergies", "intolerance")]
+                and w not in SENTENCE_ENDS and w not in ("allergy", "allergies", "intolerance", "intolerant")]
         return " ".join(kept)
 
     def expand_exclusions(self, names: Sequence[str]) -> list[str]:
         """Add every vocabulary name that contains an excluded name's words.
 
         "eggs" -> eggs, egg, egg whites, egg yolks, hard boiled eggs, ...
+        A whole allergen ("eggs", "dairy", "nuts") also adds every ingredient
+        labelled with it: "eggs" -> mayonnaise, meringue, ... (allergens.py).
         This leaves out more rather than less (it's about allergies).
         """
         if not names:
@@ -223,6 +244,10 @@ class IngredientExtractor:
         for name in self._names:
             if name not in expanded and any(w <= _key_words(name) for w in wanted):
                 expanded.append(name)
+        for group in groups_for(names):
+            for name in self.allergens.ingredients(group):
+                if name not in expanded:
+                    expanded.append(name)
         return expanded
 
     @staticmethod
@@ -230,7 +255,7 @@ class IngredientExtractor:
         """None if the ingredient is wanted. Otherwise how it's excluded:
         "once" (just this question), "avoid" (allergy) or "dislike" (lasting)."""
         after = words[end] if end < len(words) else ""
-        if after in ("allergy", "allergies", "intolerance"):   # "peanut allergy"
+        if after in ("allergy", "allergies", "intolerance", "intolerant"):   # "peanut allergy"
             return "avoid"
         if after in NEGATIONS_AFTER:                            # "nut free"
             return "once"
