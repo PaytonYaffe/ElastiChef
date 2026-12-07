@@ -18,13 +18,18 @@ ElastiChef/
 │   │   │   ├── retriever.py  # finds recipes (pgvector) + USDA nutrition facts
 │   │   │   ├── generator.py  # Gemini writes the answer from those passages
 │   │   │   ├── pipeline.py   # answer(): retrieve -> generate
-│   │   │   └── indexer.py    # fills recipe_embeddings
+│   │   │   ├── indexer.py    # fills recipe_embeddings
+│   │   │   ├── ingredients.py # finds "include"/"exclude" ingredients in a question
+│   │   │   ├── allergens.py  # allergen labels for every ingredient (allergens.json)
+│   │   │   └── nutrition.py  # per-ingredient nutrition breakdown of a recipe
+│   │   ├── memory.py    # what the chatbot knows about a user (favorites, taste)
 │   │   └── extensions.py
 │   ├── migrations/
 │   ├── tests/
+│   ├── API.md           # API reference
 │   ├── config.py
 │   └── wsgi.py
-├── DataLoading/         # ingredient cleanup, dedup, and recipe loading scripts
+├── DataLoading/         # ingredient cleanup, dedup, recipe loading, and USDA nutrition loading scripts
 ├── docker-compose.yml   # local Postgres with pgvector
 └── README.md
 ```
@@ -89,6 +94,10 @@ Copy `.env.example` to `.env` in the repo root and fill it in. The backend and t
 ```
 DATABASE_URL=postgresql+psycopg2://user:pass@localhost:5432/elastichef
 ```
+Also set:
+- `SECRET_KEY` — signs the login cookie; the backend won't start without it. Generate one with `python -c "import secrets; print(secrets.token_hex(32))"`
+- `GOAL_TIMEZONE` — daily goals and "today's" meals start over at midnight in this timezone (e.g. `America/New_York`; defaults to `UTC`)
+
 For the RAG pipeline, also set:
 - `GEMINI_API_KEY` — free at https://aistudio.google.com/apikey
 - `FDC_API_KEY` — USDA nutrition data, free at https://fdc.nal.usda.gov/api-key-signup (without it, a heavily rate-limited `DEMO_KEY` is used)
@@ -105,7 +114,7 @@ Run the backend:
 ```
 flask run
 ```
-The API should now be running at `http://localhost:5000`.
+The API should now be running at `http://localhost:5000`. Endpoints are documented in [`Backend/API.md`](Backend/API.md); meal logging (`/api/meals`), recommendations, and the nutrition breakdown are described in the docstrings of their route modules in `Backend/app/routes/` and in the sections below.
 
 ## 4. Set up the Frontend (React)
 In a separate terminal:
@@ -215,8 +224,8 @@ GET /api/recommendations?k=5   (login required) -> {"recipes": [{"id", "title", 
 Recommendations are the recipes closest to the user's taste, minus ones they saved and recipes with the same name. They use no Gemini quota.
 
 **Coming next:**
-- **Remembered preferences.** "I'm allergic to peanuts" / "I hate mushrooms" are already detected and left out of *that* answer, but not yet remembered for later ones. That needs a table for user preferences (requested from Jacob, since the schema is his area). Once it exists, they'll apply to every later answer and to recommendations.
-- **Eating history,** once `/api/meals` exists, will feed into the taste the same way.
+- **Remembered preferences.** "I'm allergic to peanuts" / "I hate mushrooms" are already detected and left out of *that* answer, but not yet remembered for later ones. The `user_ingredient_preferences` table now exists (see [Database overview](#database-overview)); once the chatbot saves to it, preferences will apply to every later answer and to recommendations.
+- **Eating history.** Meals are now logged through `/api/meals` (the `meal_logs` table) but don't feed into the taste yet; they'll be added the same way as favorites.
 
 ### Nutrition breakdown
 `GET /api/recipes/<id>/nutrition` estimates what each ingredient line adds (`app/rag/nutrition.py`):
@@ -245,21 +254,29 @@ python -m pytest -m "not live"   # skip tests that call Gemini/USDA (no API quot
 - `live` tests call Gemini and USDA for real and need the API keys in `.env`.
 - `slow` tests load the embedding model (downloads ~90 MB on first run).
 
+Frontend tests use Node's built-in test runner. From `Frontend/`:
+```
+node --test src/macroStorage.test.js
+```
+
 ## Database overview
 Models live in `Backend/app/models/`; the schema is built by the migrations in `Backend/migrations/versions/`.
 
 | Table | Columns | Purpose |
 |-------|---------|---------|
 | `users` | `id`, `username` (unique), `email` (unique), `password_hash`, `created_at` | App accounts |
-| `recipe_books` | `user_id` (PK, FK → `users.id`), `recipe_id` (PK, FK → `recipes.id`), `added_at` | Links recipes to users |
-| `recipes` | `id`, `title`, `ingredients`, `directions`, `link` | Recipe text as it appears in the source dataset. `ingredients` is the full ingredient lines, quantities included (e.g. `1 c. brown sugar`) |
+| `recipes` | `id`, `owner_id` (FK → `users.id`, nullable), `title`, `ingredients`, `directions`, `link` | Recipe text as it appears in the source dataset. `ingredients` is the full ingredient lines, quantities included (e.g. `1 c. brown sugar`). `owner_id` is null for shared dataset recipes and set for a user's own private recipes |
+| `recipe_books` | `id`, `user_id` (FK → `users.id`), `recipe_id` (FK → `recipes.id`), `folder_id` (FK → `recipe_book_folders.id`, nullable), `added_at` | Recipes a user saved. One row per folder the recipe is in; `folder_id` null means saved but not in any folder |
+| `recipe_book_folders` | `id`, `user_id` (FK → `users.id`), `name`, `parent_id` (FK → `recipe_book_folders.id`, nullable), `created_at` | Folders (and subfolders) in a user's recipe book. Sibling folders can't share a name |
+| `user_goals` | `user_id` (PK, FK → `users.id`), `goal_name` (PK), `goal_value`, `goal_progress`, `progress_date` | Daily targets (e.g. 2000 calories). Progress only counts for `progress_date`, so it resets at midnight in `GOAL_TIMEZONE` |
+| `meal_logs` | `id`, `user_id` (FK → `users.id`), `recipe_id` (FK → `recipes.id`, nullable), `name`, `calories`, `protein_g`, 7 optional nutrient columns (`fat_g`, `carbs_g`, …), `meal_type` (`breakfast`/`lunch`/`dinner`/`snack`), `eaten_on`, `logged_at` | What a user ate, day by day. A null nutrient means not recorded, not zero |
 | `recipe_metadata` | `recipe_id` (PK, FK → `recipes.id`), `canonical_ingredients` (`text[]`) | The recipe's cleaned ingredient names (see below), used for filtering |
 | `recipe_embeddings` | `recipe_id` (PK, FK → `recipes.id`), `embedding` (`vector(384)`) | One embedding per recipe for semantic search |
 | `canonical_ingredients` | `name` (PK), `recipe_count` | Every cleaned ingredient name used by 100+ recipes; filled by `load_usda_nutrients.py` |
 | `ingredient_nutrients` | `canonical_ingredient` (PK, FK → `canonical_ingredients.name`), `fdc_id`, `fdc_description`, `data_type`, `match_score`, 9 nutrient columns per 100 g, `portions` (`jsonb`) | The USDA food matched to each ingredient. No row means no good match; a null nutrient means USDA doesn't list it |
 | `user_ingredient_preferences` | `user_id` (PK, FK → `users.id`), `canonical_ingredient` (PK, FK → `canonical_ingredients.name`), `kind` (`avoid`/`dislike`), `created_at` | Ingredients a user told us to avoid or that they dislike. Matched by exact name: "peanuts" doesn't cover "peanut butter" |
 
-`recipe_metadata` and `recipe_embeddings` are one-to-one with `recipes`, keyed by `recipe_id`.
+`recipe_metadata` and `recipe_embeddings` are one-to-one with `recipes`, keyed by `recipe_id`. Deleting a user, recipe, folder, or ingredient deletes the rows that reference it (`ON DELETE CASCADE`).
 
 **Indexes**
 - `ix_recipe_embeddings_embedding` — HNSW index, `vector_cosine_ops`. Makes nearest-neighbor search by cosine distance fast. Queries must use the matching operator (`<=>`, or `.cosine_distance()` in SQLAlchemy) for the index to be used:
@@ -273,6 +290,8 @@ Models live in `Backend/app/models/`; the schema is built by the migrations in `
   # recipes containing ANY of these (&&)
   RecipeMetadata.query.filter(RecipeMetadata.canonical_ingredients.overlap(["onion", "garlic"]))
   ```
+- `ix_recipes_title_trgm` — GIN trigram index (`pg_trgm`) on `recipes.title`, so title searches with `ILIKE '%chicken%'` stay fast.
+- `ix_meal_logs_user_day` — on `(user_id, eaten_on)`, for a user's meals on a given day or range of days.
 
 **Embeddings.** Vectors come from `sentence-transformers/all-MiniLM-L6-v2` (`Backend/app/rag/embedder.py`), which outputs 384 dimensions, L2-normalized. The column width, the model, and `EMBEDDING_DIM` in `.env` must all agree. Changing the model means a new migration and re-embedding every row.
 
