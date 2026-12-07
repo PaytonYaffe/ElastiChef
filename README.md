@@ -114,7 +114,7 @@ Run the backend:
 ```
 flask run
 ```
-The API should now be running at `http://localhost:5000`. Endpoints are documented in [`Backend/API.md`](Backend/API.md); meal logging (`/api/meals`), recommendations, and the nutrition breakdown are described in the docstrings of their route modules in `Backend/app/routes/` and in the sections below.
+The API should now be running at `http://localhost:5000`. Every endpoint is documented in [`Backend/API.md`](Backend/API.md).
 
 ## 4. Set up the Frontend (React)
 In a separate terminal:
@@ -222,10 +222,6 @@ For logged-in users (guests too), `/api/ask` uses what we know about them (`app/
 GET /api/recommendations?k=5   (login required) -> {"recipes": [{"id", "title", "link", "distance"}], "based_on": <saved count>}
 ```
 Recommendations are the recipes closest to the user's taste, minus ones they saved and recipes with the same name. They use no Gemini quota.
-
-**Coming next:**
-- **Remembered preferences.** "I'm allergic to peanuts" / "I hate mushrooms" are already detected and left out of *that* answer, but not yet remembered for later ones. The `user_ingredient_preferences` table now exists (see [Database overview](#database-overview)); once the chatbot saves to it, preferences will apply to every later answer and to recommendations.
-- **Eating history.** Meals are now logged through `/api/meals` (the `meal_logs` table) but don't feed into the taste yet; they'll be added the same way as favorites.
 
 ### Nutrition breakdown
 `GET /api/recipes/<id>/nutrition` estimates what each ingredient line adds (`app/rag/nutrition.py`):
